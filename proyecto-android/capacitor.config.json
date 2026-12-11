@@ -1,0 +1,10 @@
+{
+  "appId": "com.andreyvigo.tintero",
+  "appName": "Inker",
+  "webDir": "www",
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "disable"
+    }
+  }
+}
