@@ -1,0 +1,1729 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<title>Inker: ink editor</title>
+<meta name="claude:search" content="Inker: editor móvil para el lenguaje ink con proyectos autoguardados que se importan y exportan, resaltado de sintaxis, revisor de errores y vista previa tipo novela visual. Se escribe, se salta entre knots y se juega la historia. Parecido a Inky, que usa inkjs para compilar y jugar.">
+<style>
+:root{color-scheme:light;--bg:#f4f2ee;--panel:#fff;--ink:#1d2330;--mut:#667085;--line:#ddd8d0;--acc:#4453c7;--k:#8a2fb0;--c:#0b7a55;--d:#b4540a;--l:#1d6fb8;--g:#8a8f99;--err:#c02b3c;--warn:#b78100}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#12141b;--panel:#1a1d27;--ink:#e7e8ee;--mut:#9aa0b0;--line:#2c3040;--acc:#8e9bff;--k:#d896f0;--c:#5fd3a6;--d:#f2a65a;--l:#6fbdf5;--g:#6d7385;--err:#ff7a88;--warn:#ffd23f}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#12141b;--panel:#1a1d27;--ink:#e7e8ee;--mut:#9aa0b0;--line:#2c3040;--acc:#8e9bff;--k:#d896f0;--c:#5fd3a6;--d:#f2a65a;--l:#6fbdf5;--g:#6d7385;--err:#ff7a88;--warn:#ffd23f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif;position:fixed;top:0;left:0;width:100%;height:100%;overflow:hidden;display:flex;flex-direction:column}
+html{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--bg)}
+#src,#stage,#check{overscroll-behavior:contain}
+button,select,.btn{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer}
+button:focus-visible,select:focus-visible,.btn:focus-within{outline:2px solid var(--acc)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body class="home">
+<style>
+nav{display:flex;gap:4px;padding:8px;border-bottom:1px solid var(--line)}
+nav button{flex:1;border-color:transparent;background:none;color:var(--mut)}
+nav button[aria-selected=true]{background:var(--panel);border-color:var(--line);color:var(--ink);font-weight:600}
+#badge{color:var(--err)}
+nav #back{flex:0 1 auto;max-width:30%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border-color:var(--line);color:var(--ink)}
+body.home>nav,body.home>section:not(#home){display:none!important}
+body:not(.home)>#home{display:none}
+#home{overflow-y:auto;padding:20px 14px;gap:10px}
+#home>*{flex-shrink:0}
+#home h1{margin:0;font-size:26px}
+#home h2{margin:14px 0 0;font-size:14px;color:var(--mut);font-weight:600}
+#home p{margin:0;color:var(--mut)}
+.big{padding:14px;font-weight:600}
+.round{width:44px;height:44px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.round svg{width:22px;height:22px}
+#lang{font-size:14px;font-weight:700}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:6;padding:8px 14px;border-radius:99px;background:var(--ink);color:var(--bg);font-size:14px;white-space:nowrap}
+#about{width:min(320px,calc(100% - 32px));padding:20px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);text-align:center}
+#about::backdrop{background:#0009}
+#about h2{margin:0;font-size:22px}
+#about .sub{margin:0 0 12px;color:var(--mut)}
+#about dt{color:var(--mut);font-size:13px;margin-top:10px}
+#about dd{margin:0;font-weight:600}
+#about button{margin-top:18px;width:100%}
+#aboutupd{margin:14px 0 0;color:var(--mut)}
+#aboutupd:empty{display:none}
+#about a.btn{display:block;margin-top:10px;text-decoration:none}
+#about a.btn[hidden]{display:none}
+#updbanner{display:flex;align-items:center;gap:8px;margin:10px 0;padding:8px 8px 8px 12px;border:1px solid var(--acc);border-radius:10px;background:var(--panel)}
+#updbanner[hidden]{display:none}
+#updtext{flex:1;min-width:0;font-weight:600}
+#updbanner a.btn,#about a.btn{color:var(--acc);border-color:var(--acc);font-weight:600}
+#updbanner a.btn{flex-shrink:0;text-decoration:none}
+#updx{flex-shrink:0;padding:4px 10px}
+#newbtn{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+#form{display:flex;flex-direction:column;gap:8px;padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+#name{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.card{display:flex;flex-direction:column;gap:6px;padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.card .open{text-align:left;border:0;padding:4px;overflow-wrap:anywhere}
+.card small{display:block;color:var(--mut)}
+#msg{color:var(--err)}
+#permit{display:flex;flex-direction:column;gap:8px;padding:12px;background:var(--panel);border:1px solid var(--warn);border-radius:10px}
+#where{font-size:13px}
+#guide{width:100%;height:100%;max-width:100%;max-height:100%;margin:0;padding:0;border:0;background:var(--bg);color:var(--ink)}
+#guide[open]{display:flex;flex-direction:column}
+#guide header{display:flex;align-items:center;gap:12px;padding:8px;border-bottom:1px solid var(--line)}
+#guide h2{margin:0;font-size:20px;outline:0}
+#guidebody{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 16px 32px;font-size:calc(15px * var(--z,1))}
+#guidebody>*{max-width:640px;margin-left:auto;margin-right:auto}
+#guidebody h3{margin-top:22px;margin-bottom:4px;font-size:1.15em}
+#guidebody p{margin-top:4px;margin-bottom:8px}
+#guidebody pre{margin-top:0;margin-bottom:0;padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:8px;white-space:pre-wrap;overflow-wrap:break-word;font:.9em/1.5 ui-monospace,Menlo,Consolas,monospace;-webkit-user-select:text;user-select:text}
+#guidebody a{display:block;margin-top:8px;margin-bottom:8px;text-align:center;text-decoration:none}
+#guidebody .sub{margin-top:16px;color:var(--mut);font-size:.9em}
+#files{max-width:46vw;overflow:hidden;text-overflow:ellipsis}
+#filedlg,#gotodlg,#finddlg,#watchdlg,#inkdlg,#statsdlg,#sizedlg{width:min(380px,calc(100% - 24px));max-height:calc(100% - 24px);overflow-y:auto;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink)}
+#filedlg::backdrop,#gotodlg::backdrop,#finddlg::backdrop,#watchdlg::backdrop,#inkdlg::backdrop,#statsdlg::backdrop,#sizedlg::backdrop{background:#0009}
+#filedlg h2,#gotodlg h2,#finddlg h2,#watchdlg h2,#inkdlg h2,#statsdlg h2,#sizedlg h2{margin:0;font-size:20px;outline:0}
+#inklist{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+#inklist h3{margin:8px 0 0;font-size:13px;color:var(--mut)}
+#inklist button{text-align:left}
+#inklist code{display:block;color:var(--mut);font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+#statslist{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:12px 0}
+#statslist dt{color:var(--mut)}
+#statslist dd{margin:0;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+#sizedlg .row{margin:12px 0;align-items:center}
+#sizenow{text-align:center;font-weight:600}
+#sizesample{margin:0 0 12px;font-size:calc(17px * var(--z,1))}
+#inkclose,#statsclose,#sizeclose{width:100%}
+#edopts{display:flex;flex-direction:column;gap:6px;margin:0 0 12px}
+#edopts button{display:flex;justify-content:space-between;gap:12px;text-align:left}
+#edopts b{color:var(--mut)}
+#edopts button[aria-checked=true]{border-color:var(--acc)}
+#edopts button[aria-checked=true] b{color:var(--acc)}
+#filedlg .sub,#watchdlg .sub{margin:0 0 10px;color:var(--mut);font-size:13px}
+#gotoq,#watchexpr{min-width:0;width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px}
+#gotodlg h2,#finddlg h2{margin-bottom:8px}
+#findq,#findr{display:block;min-width:0;width:100%;margin-bottom:6px;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px}
+#findopts{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+#findopts button[aria-pressed=true]{border-color:var(--acc);color:var(--acc);font-weight:600}
+#findcount{margin:6px 0;color:var(--mut);font-size:13px}
+#findcount:empty{display:none}
+#findall{width:100%;margin-bottom:6px}
+#findlist{display:flex;flex-direction:column;gap:6px;margin:6px 0 10px}
+#findlist .frow{display:flex;gap:6px}
+#findlist .frow>button:first-child{flex:1;min-width:0;text-align:left;overflow-wrap:anywhere}
+#findlist .frow>button:last-child{flex-shrink:0}
+#findlist small{display:block;color:var(--mut);font-size:12px}
+#findlist mark{background:var(--acc);color:var(--bg);border-radius:3px;padding:0 1px}
+#findclose{width:100%}
+#gotolist,#watchlist{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+#gotolist button{text-align:left;overflow-wrap:anywhere}
+#gotolist small{display:block;color:var(--mut);font-size:12px}
+#gotolist p{margin:0;color:var(--mut)}
+#watchexpr{flex:3;font-family:ui-monospace,Menlo,monospace}
+#watchlist .file span{flex:1;min-width:0;align-self:center;overflow-wrap:anywhere;font-family:ui-monospace,Menlo,monospace}
+#watchmsg{margin:6px 0;color:var(--err);font-size:13px}
+#gotoclose,#watchclose{width:100%}
+#filelist{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.file{display:flex;gap:6px}
+.file .name{flex:1;min-width:0;text-align:left;overflow-wrap:anywhere}
+.file .name[aria-current=true]{border-color:var(--acc);font-weight:600}
+#filename{min-width:0;flex:3;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px}
+#filemsg{margin:6px 0;color:var(--err);font-size:13px}
+#fileclose{width:100%}
+</style>
+<nav role="tablist">
+<button id="back" aria-label="Volver a mis proyectos"></button>
+<button role="tab" data-tab="write" aria-selected="true">Escribir</button>
+<button role="tab" data-tab="play" aria-selected="false">▶ Jugar</button>
+<button role="tab" data-tab="check" aria-selected="false">Revisar <b id="badge"></b></button>
+</nav>
+<style>
+section{flex:1;min-height:0;display:flex;flex-direction:column}
+.bar{display:flex;gap:6px;padding:8px;overflow-x:auto;flex-shrink:0}
+.bar>*{flex-shrink:0;white-space:nowrap}
+#keys button{font-family:ui-monospace,Menlo,monospace;min-width:44px}
+#ed{position:relative;flex:1;min-height:0;background:var(--panel);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+#hl,#src,#marks{position:absolute;top:0;right:0;bottom:0;left:0;margin:0;padding:12px;font:calc(16px * var(--z,1))/1.55 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:break-word;overflow-y:scroll;tab-size:4;letter-spacing:0}
+#src{background:transparent;color:transparent;caret-color:var(--ink);border:0;resize:none;width:100%;height:100%;outline:0}
+#hl,#marks{pointer-events:none}
+#marks{color:transparent}
+#marks u{text-decoration:underline wavy var(--warn) 1.5px;text-underline-offset:3px;text-decoration-skip-ink:none}
+#marks u.e{text-decoration-color:var(--err)}
+#hint{flex-shrink:0;padding:6px 12px;font-size:13px;border-left:4px solid var(--warn);background:var(--panel);max-height:4.8em;overflow-y:auto}
+#hint.e{border-left-color:var(--err)}
+.k{color:var(--k)}.c{color:var(--c)}.d{color:var(--d)}.l{color:var(--l)}.g{color:var(--g)}
+#keys{display:none}
+body.typing #keys{display:flex}
+body.typing nav,body.typing #write>.bar:not(#keys):not(#assist){display:none}
+#assist{padding-bottom:0}
+#assist button{font-family:ui-monospace,Menlo,monospace;font-size:14px;padding:6px 10px}
+#assist .go{border-color:var(--acc);color:var(--acc);font-weight:600}
+#write.focus{color-scheme:dark;--bg:#181818;--panel:#222;--ink:#faf1c6;--mut:#999;--line:#333;--acc:#c9bf8f;--k:#737373;--c:#737373;--d:#737373;--l:#6b7f86;--g:#5c5c5c;--err:#d9606e;--warn:#a98a2c;background:var(--bg);color:var(--ink)}
+#write.focus #ed{background:var(--bg)}
+#keys #done{position:sticky;right:0;margin-left:auto;background:var(--acc);color:var(--bg);border-color:var(--acc)}
+#copymenu{position:fixed;z-index:5;display:flex;flex-direction:column;gap:4px;padding:6px;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px #0006}
+.bar button[aria-disabled=true]{opacity:.4;cursor:default}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+</style>
+<section id="home">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><h1>Inker</h1><div style="display:flex;gap:8px"><button type="button" id="lang" class="round"></button><button type="button" id="theme" class="round" aria-label="Tema: Automático"></button><button type="button" id="info" class="round" aria-label="Información de la app"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="7" r="1.9" fill="currentColor"/><path d="M9.3 10.200h4.2v6.600h1.4v1.700H9.1v-1.700h1.4v-4.900H9.300z" fill="currentColor"/></svg></button></div></div>
+<div id="updbanner" hidden><span id="updtext"></span><a id="updlink" class="btn" target="_blank" rel="noopener">Descargar</a><button type="button" id="updx" aria-label="Cerrar">×</button></div>
+<button class="big" id="newbtn">+ Nuevo proyecto</button>
+<form id="form" hidden>
+<label for="name">Nombre del proyecto</label>
+<input id="name" autocomplete="off" maxlength="60" placeholder="mi_novela">
+<label><input type="checkbox" id="withsample"> Empezar con el ejemplo</label>
+<div class="row"><button type="button" id="cancel">Cancelar</button><button type="submit">Crear</button></div>
+</form>
+<label class="btn big" style="text-align:center">Importar proyecto (.zip o .ink)<input type="file" id="import"></label>
+<button type="button" class="big" id="guidebtn">Guía de ink</button>
+<p id="msg" role="alert"></p>
+<div id="permit" hidden><p id="permittext"></p><button type="button" id="permitbtn"></button></div>
+<h2>Mis proyectos</h2>
+<p id="where" hidden>Cada proyecto es una carpeta en Documentos/Inker.</p>
+<div id="list" style="display:flex;flex-direction:column;gap:8px"></div>
+</section>
+<dialog id="guide" aria-labelledby="guidetitle">
+<header><button type="button" id="guideclose">‹ Volver</button><h2 id="guidetitle" tabindex="-1" autofocus>Guía de ink</h2></header>
+<div id="guidebody">
+<div lang="en">
+<p>The basics for writing your story.</p>
+<h3>Text and dialogue</h3>
+<p>Every line you write appears when you play. If it starts with a name and a colon, Inker puts that name in the dialogue box. Lines with // and TODO: are your own notes and are not shown.</p>
+<pre>Verona gets ready for the ball.
+Juliet: I have not seen you before.
+// a comment
+TODO: describe the hall</pre>
+<h3>Choices</h3>
+<p>A * choice can be picked only once; a + choice stays available if the story passes there again. Text inside [ ] shows on the button but is not repeated in the story.</p>
+<pre>* Greet Juliet
+    Juliet: Good evening.
+* [Hide] You slip behind a column.
++ Look around the hall
+- -&gt; END</pre>
+<h3>Knots and diverts</h3>
+<p>A knot is a named scene (no spaces). The arrow -&gt; takes you there and -&gt; END ends the story.</p>
+<pre>-&gt; ball
+
+=== ball ===
+The musicians begin to play.
+-&gt; balcony
+
+=== balcony ===
+A light appears above.
+-&gt; END</pre>
+<h3>Parts of a scene</h3>
+<p>Inside a knot you can create stitches with a single =. From outside they are called knot.stitch.</p>
+<pre>-&gt; verona.square
+
+=== verona ===
+= square
+The Montagues and Capulets stare at each other.
+-&gt; palace
+= palace
+The prince is losing his patience.
+-&gt; END</pre>
+<h3>Bringing paths back together</h3>
+<p>A dash at the start of a line gathers the choices above, and the story continues the same way for all of them.</p>
+<pre>What do you tell her?
+* "I will return."
+* "Forget me."
+- Juliet stays silent.
+-&gt; END</pre>
+<h3>Variables</h3>
+<p>VAR creates a value the story remembers. Change it with ~ and show it between { }.</p>
+<pre>VAR affection = 0
+
+* Give her a rose
+    ~ affection = affection + 1
+- Affection: {affection}
+-&gt; END</pre>
+<h3>Conditions</h3>
+<p>Between { } you choose which text appears depending on a value. Before a choice, the condition decides whether it shows.</p>
+<pre>VAR affection = 2
+
+{affection &gt; 1: Juliet smiles at you.|Juliet looks away.}
+* {affection &gt; 1} [Take her hand]
+    She does not let go.
++ [Leave]
+- -&gt; END</pre>
+<h3>Changing text</h3>
+<p>Parts separated by | appear in order each time the line is reached. {&amp;a|b} repeats them in a cycle and {~a|b} shuffles them. A named gather, such as - (call), counts how many times you passed there.</p>
+<pre>-&gt; orchard
+
+=== orchard ===
+- (call)
+You whisper her name. {No answer.|A curtain moves.|Juliet looks out.}
++ {call &lt; 3} [Call again] -&gt; call
++ [Leave] -&gt; END</pre>
+<h3>Joining lines and tags</h3>
+<p>&lt;&gt; joins a line with the next one. Anything after # is a tag: it is not read, but a game engine can use it for backgrounds or sprites.</p>
+<pre># background: balcony
+You step closer &lt;&gt;
+very slowly. # sprite: juliet_happy
+-&gt; END</pre>
+<h3>Several files</h3>
+<p>INCLUDE joins another .ink file to the main one. In Inker, the Files button creates the file and includes it for you.</p>
+<pre>INCLUDE act1.ink
+-&gt; act_one</pre>
+<h3>Learn more</h3>
+<p>ink has much more: functions, lists, tunnels and other tools. These links need internet.</p>
+<a class="btn" href="https://github.com/inkle/ink/blob/master/Documentation/WritingWithInk.md" target="_blank" rel="noopener">Official ink guide ↗</a>
+<a class="btn" href="https://github.com/inkle/inky/releases" target="_blank" rel="noopener">Download Inky for PC ↗</a>
+<p class="sub">ink and Inky belong to inkle. Inker is an independent editor, not affiliated with inkle.</p>
+</div>
+<div lang="es">
+<p>Lo básico para escribir tu historia.</p>
+<h3>Texto y diálogos</h3>
+<p>Cada línea que escribes se muestra al jugar. Si empieza con un nombre y dos puntos, Inker pone ese nombre en el cuadro de diálogo. Las líneas con // y TODO: son notas tuyas y no se ven.</p>
+<pre>Verona se prepara para el baile.
+Julieta: No te había visto antes.
+// un comentario
+TODO: describir el salón</pre>
+<h3>Opciones</h3>
+<p>Con * la opción se puede elegir una sola vez; con + sigue disponible si la historia vuelve a pasar por ahí. Lo que va entre [ ] sale en el botón, pero no se repite en el texto.</p>
+<pre>* Saludar a Julieta
+    Julieta: Buenas noches.
+* [Esconderte] Te ocultas tras una columna.
++ Mirar el salón
+- -&gt; END</pre>
+<h3>Knots y saltos</h3>
+<p>Un knot es una escena con nombre (sin espacios). La flecha -&gt; te lleva a ella y -&gt; END termina la historia.</p>
+<pre>-&gt; baile
+
+=== baile ===
+Los músicos empiezan a tocar.
+-&gt; balcon
+
+=== balcon ===
+Una luz se enciende arriba.
+-&gt; END</pre>
+<h3>Partes de una escena</h3>
+<p>Dentro de un knot puedes crear stitches con un solo =. Desde fuera se llaman como knot.stitch.</p>
+<pre>-&gt; verona.plaza
+
+=== verona ===
+= plaza
+Los Montesco y los Capuleto se miran.
+-&gt; palacio
+= palacio
+El príncipe pierde la paciencia.
+-&gt; END</pre>
+<h3>Volver a juntar caminos</h3>
+<p>Un guion al inicio de la línea reúne las opciones anteriores, y la historia sigue igual para todas.</p>
+<pre>¿Qué le dices?
+* "Volveré."
+* "Olvídame."
+- Julieta guarda silencio.
+-&gt; END</pre>
+<h3>Variables</h3>
+<p>VAR crea un dato que la historia recuerda. Con ~ lo cambias y entre { } lo muestras.</p>
+<pre>VAR afinidad = 0
+
+* Entregarle una rosa
+    ~ afinidad = afinidad + 1
+- Afinidad: {afinidad}
+-&gt; END</pre>
+<h3>Condiciones</h3>
+<p>Entre { } eliges qué texto sale según un dato. Antes de una opción, la condición decide si aparece.</p>
+<pre>VAR afinidad = 2
+
+{afinidad &gt; 1: Julieta te sonríe.|Julieta aparta la mirada.}
+* {afinidad &gt; 1} [Tomar su mano]
+    Ella no la suelta.
++ [Irte]
+- -&gt; END</pre>
+<h3>Texto que cambia</h3>
+<p>Las partes separadas por | salen en orden cada vez que se pasa por la línea. Con {&amp;a|b} se repiten en ciclo y con {~a|b} salen al azar. Un guion con nombre, como - (llamar), cuenta cuántas veces pasaste por ahí.</p>
+<pre>-&gt; huerto
+
+=== huerto ===
+- (llamar)
+Susurras su nombre. {Nadie responde.|Se mueve una cortina.|Julieta se asoma.}
++ {llamar &lt; 3} [Llamar otra vez] -&gt; llamar
++ [Irte] -&gt; END</pre>
+<h3>Unir líneas y tags</h3>
+<p>&lt;&gt; une una línea con la siguiente. Lo que va después de # es un tag: no se lee, pero el motor del juego puede usarlo para fondos o sprites.</p>
+<pre># fondo: balcon
+Te acercas &lt;&gt;
+muy despacio. # sprite: julieta_feliz
+-&gt; END</pre>
+<h3>Varios archivos</h3>
+<p>INCLUDE une otro archivo .ink al principal. En Inker, el botón Archivos crea el archivo y lo incluye por ti.</p>
+<pre>INCLUDE acto1.ink
+-&gt; acto_uno</pre>
+<h3>Para saber más</h3>
+<p>ink tiene mucho más: funciones, listas, túneles y otras herramientas. La guía oficial está en inglés. Estos enlaces necesitan internet.</p>
+<a class="btn" href="https://github.com/inkle/ink/blob/master/Documentation/WritingWithInk.md" target="_blank" rel="noopener">Guía oficial de ink ↗</a>
+<a class="btn" href="https://github.com/inkle/inky/releases" target="_blank" rel="noopener">Descargar Inky para PC ↗</a>
+<p class="sub">ink e Inky son de inkle. Inker es un editor independiente, sin relación con inkle.</p>
+</div>
+</div>
+</dialog>
+<dialog id="about" aria-labelledby="abouttitle">
+<h2 id="abouttitle">Inker</h2>
+<p class="sub">Editor de ink</p>
+<dl>
+<dt>Versión</dt><dd id="aboutver"></dd>
+<dt>Última actualización</dt><dd id="aboutdate"></dd>
+<dt>Desarrollado por</dt><dd id="aboutdev"></dd>
+</dl>
+<p id="aboutupd" role="status"></p>
+<a id="aboutlink" class="btn" target="_blank" rel="noopener" hidden>Descargar</a>
+<button type="button" id="updcheck">Buscar actualizaciones</button>
+<button type="button" id="aboutclose">Cerrar</button>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<dialog id="filedlg" aria-labelledby="filetitle">
+<h2 id="filetitle">Archivos</h2>
+<p class="sub">El principal une a los demás con INCLUDE.</p>
+<div id="filelist"></div>
+<form id="newfile" class="row"><input id="filename" autocomplete="off" maxlength="60" placeholder="capitulo1" aria-label="Nombre del archivo nuevo"><button type="submit">Crear</button></form>
+<p id="filemsg" role="alert"></p>
+<button type="button" id="fileclose">Cerrar</button>
+</dialog>
+<section id="write" hidden>
+<div class="bar">
+<button id="files">Archivos</button>
+<label class="btn">Abrir archivo<input type="file" id="file"></label>
+<button id="goto">Ir a…</button>
+<button class="sizebtn" id="viewbtn">Vista</button>
+<button id="findbtn">Buscar y reemplazar</button>
+<button id="copy" aria-haspopup="true" aria-expanded="false">Copiar a ▾</button>
+<button id="export" aria-haspopup="true" aria-expanded="false">Exportar ▾</button>
+<button id="statsbtn">Estadísticas</button>
+<button id="wipe">Borrar todo</button>
+</div>
+<div id="ed"><pre id="hl" aria-hidden="true"></pre><pre id="marks" aria-hidden="true"></pre><textarea id="src" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Código ink"></textarea></div>
+<div id="hint" role="status" hidden></div>
+<div class="bar" id="assist" aria-label="Sugerencias" hidden></div>
+<div class="bar" id="keys" aria-label="Insertar símbolos"></div>
+</section>
+<style>
+#stage{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:14px;overflow-y:auto;color:#fff;background:linear-gradient(#26324f,#0d1020)}
+#stage[data-bg=bosque]{background:linear-gradient(#9fb6c4,#35574d 55%,#11231f)}
+#stage[data-bg=noche]{background:linear-gradient(#0b0f2b,#3a2a63 60%,#0a0a14)}
+#stage[data-bg=amanecer],#stage[data-bg=dawn]{background:linear-gradient(#f0a57a,#8d5a7c 55%,#241a30)}
+#stage[data-bg=baile],#stage[data-bg=ball]{background:linear-gradient(#8a4b2a,#5a1f33 55%,#1c0d18)}
+#stage[data-bg=balcon],#stage[data-bg=balcony]{background:linear-gradient(#141b4a,#27406b 55%,#0b1420)}
+#vars{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:auto;flex-shrink:0}
+#vars span{background:#0008;border-radius:99px;padding:3px 10px;font-size:13px;font-variant-numeric:tabular-nums}
+#choices{display:flex;flex-direction:column;gap:8px;flex-shrink:0}
+#choices button{background:#fffffff0;color:#17192a;border:0;text-align:center;padding:12px}
+#box{background:#0b0d18e6;border:1px solid #ffffff40;border-radius:12px;padding:14px;min-height:120px;text-align:left;color:#fff;width:100%;flex-shrink:0}
+#who{font-weight:700;color:#ffd58a;display:block}
+#vars{position:sticky;top:0;z-index:1}
+#play .bar{flex-wrap:wrap}
+#play .bar button[aria-pressed=true]{border-color:var(--acc);color:var(--acc);font-weight:600}
+.tagline{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.tagline:empty{display:none}
+.tagline span{font:12px ui-monospace,Menlo,monospace;background:#ffffff1f;border-radius:6px;padding:1px 6px}
+#tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+#tags:empty{display:none}
+#log{display:flex;flex-direction:column;gap:8px;flex-shrink:0;width:100%}
+#log .entry{background:#0b0d18d9;border:0;color:#fff;text-align:left;border-radius:10px;padding:8px 12px}
+#log .tagline{display:flex}
+#log .more{background:#fffffff0;color:#17192a;border:0}
+#log .entry b{color:#ffd58a;display:block;font-size:13px}
+#log .picked{align-self:flex-end;border:0;text-align:right;background:#fffffff0;color:#17192a;border-radius:10px;padding:6px 12px;font-size:14px;max-width:85%}
+#log .end{text-align:center;color:#fff9;font-size:13px}
+#say{display:block;font-size:calc(17px * var(--z,1))}
+#choices button,#log .entry,#log .picked{font-size:calc(15px * var(--z,1))}
+#next{display:block;text-align:right;color:#fff9;font-size:12px}
+</style>
+<div id="copymenu" hidden><button data-copy="ink">Copiar .ink</button><button data-copy="json">Copiar JSON</button><button data-export="ink" id="expink">Exportar .ink</button><button data-export="json">Archivo JSON</button><button data-export="web">Página web (.html)</button><button data-export="js">Solo story.js</button></div>
+<section id="play" hidden>
+<div id="stage"><div id="vars"></div><div id="log" hidden></div><div id="choices"></div><button id="box"><span id="who"></span><span id="say"></span><span id="tags"></span><span id="next"></span></button></div>
+<div class="bar"><button id="stepback" aria-disabled="true">↶ Retroceder</button><button id="restart">↻ Reiniciar</button><button id="logbtn" aria-pressed="false">Historial</button><button id="tagsbtn" aria-pressed="true"># Tags</button><button id="watchbtn">Observar</button><button class="sizebtn" aria-label="Tamaño de letra">Aa</button></div>
+</section>
+<dialog id="gotodlg" aria-labelledby="gototitle">
+<h2 id="gototitle" tabindex="-1" autofocus>Ir a…</h2>
+<input id="gotoq" type="search" autocomplete="off" autocapitalize="off" placeholder="Buscar knot, variable o texto" aria-label="Buscar">
+<div id="gotolist"></div>
+<button type="button" id="gotoclose">Cerrar</button>
+</dialog>
+<dialog id="finddlg" aria-labelledby="findtitle">
+<h2 id="findtitle" tabindex="-1" autofocus>Buscar y reemplazar</h2>
+<input id="findq" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Buscar" aria-label="Buscar">
+<input id="findr" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Reemplazar con" aria-label="Reemplazar con">
+<div id="findopts">
+<button type="button" id="findcase" aria-pressed="false">Distinguir mayúsculas</button>
+<button type="button" id="findword" aria-pressed="false">Palabra completa</button>
+<button type="button" id="findfiles" aria-pressed="false" hidden>Todos los archivos</button>
+</div>
+<p id="findcount" role="status"></p>
+<button type="button" id="findall" hidden>Reemplazar todo</button>
+<div id="findlist"></div>
+<button type="button" id="findclose">Cerrar</button>
+</dialog>
+<dialog id="inkdlg" aria-labelledby="inktitle">
+<h2 id="inktitle" tabindex="-1" autofocus>Insertar ink</h2>
+<div id="inklist"></div>
+<button type="button" id="inkclose">Cerrar</button>
+</dialog>
+<dialog id="statsdlg" aria-labelledby="statstitle">
+<h2 id="statstitle" tabindex="-1" autofocus>Estadísticas</h2>
+<dl id="statslist"></dl>
+<button type="button" id="statsclose">Cerrar</button>
+</dialog>
+<dialog id="sizedlg" aria-labelledby="sizetitle">
+<h2 id="sizetitle" tabindex="-1" autofocus>Tamaño de letra</h2>
+<div class="row"><button type="button" id="smaller" aria-label="Letra más pequeña">A−</button><output id="sizenow"></output><button type="button" id="bigger" aria-label="Letra más grande">A+</button></div>
+<p id="sizesample">Julieta: ¿Quién anda ahí?</p>
+<div id="edopts"><button type="button" role="switch" id="focussw"><span>Modo Focus</span><b></b></button><button type="button" role="switch" id="autosw"><span>Autocompletado</span><b></b></button></div>
+<button type="button" id="sizeclose">Cerrar</button>
+</dialog>
+<dialog id="watchdlg" aria-labelledby="watchtitle">
+<h2 id="watchtitle" tabindex="-1" autofocus>Observar</h2>
+<p class="sub">Expresiones de ink que quieres ver al jugar: puntos + 1, vida > 0, nombre_de_un_knot (veces visitado).</p>
+<div id="watchlist"></div>
+<form id="newwatch" class="row"><input id="watchexpr" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="120" aria-label="Expresión nueva"><button type="submit">Añadir</button></form>
+<p id="watchmsg" role="alert"></p>
+<button type="button" id="watchclose">Cerrar</button>
+</dialog>
+<style>
+#check{overflow-y:auto;padding:12px;gap:8px}
+#check button{text-align:left;border-left:4px solid var(--err);flex-shrink:0}
+#check button.warn{border-left-color:var(--warn)}
+#check p{color:var(--mut);margin:4px 0}
+</style>
+<section id="check" hidden></section>
+
+<style>
+/* Muy poco alto (horizontal con teclado): las ventanas dejan solo lo necesario */
+@media (max-height:300px){
+  #filedlg[open],#gotodlg[open],#finddlg[open],#watchdlg[open]{display:flex;flex-direction:column;margin-top:4px;max-height:calc(100% - 8px);padding:8px;width:min(520px,calc(100% - 16px))}
+  #filedlg>*,#gotodlg>*,#finddlg>*,#watchdlg>*{flex-shrink:0}
+  #filedlg h2,#gotodlg h2,#finddlg h2,#watchdlg h2,#filedlg .sub,#watchdlg .sub{display:none}
+  #newwatch,#newfile,#gotoq,#findq,#findr{order:-1}
+  #watchmsg,#filemsg{margin:4px 0}
+  #watchmsg:empty,#filemsg:empty{display:none}
+  #watchlist,#filelist,#gotolist{margin:6px 0}
+}
+/* Pantalla horizontal: menos alto, así que todo se compacta */
+@media (orientation:landscape) and (max-height:520px){
+  nav{padding:3px 8px}
+  nav button{padding:4px 10px}
+  .bar{padding:4px 8px}
+  /* hueco de la cámara (--cut-l y --cut-r los pone el APK) */
+  nav,.bar{padding-left:calc(8px + var(--cut-l,0px));padding-right:calc(8px + var(--cut-r,0px))}
+  #ed{border-left:var(--cut-l,0px) solid var(--panel);border-right:var(--cut-r,0px) solid var(--panel)}
+  #hint,#check{padding-left:calc(12px + var(--cut-l,0px));padding-right:calc(12px + var(--cut-r,0px))}
+  .bar button,.bar select,.bar .btn{padding:5px 10px}
+  #hint{max-height:2.6em;padding:2px 12px}
+  #play{position:relative}
+  #play .bar{position:absolute;top:6px;right:calc(8px + var(--cut-r,0px));padding:0;border:0;background:none;flex-direction:column;align-items:stretch}
+  #stage{padding:8px 124px;gap:6px;align-items:center}
+  #vars{align-self:stretch;margin-left:-112px}
+  #choices,#box,#log{width:100%;max-width:640px}
+  #choices{gap:5px}
+  #choices button{padding:6px 12px}
+  #box{min-height:0;padding:8px 14px}
+  #say{font-size:calc(15px * var(--z,1));line-height:1.4}
+  #home{padding:10px 14px;gap:8px;align-items:center}
+  #home>*{width:100%;max-width:640px}
+  .big{padding:9px}
+  #about{max-height:calc(100% - 12px);overflow-y:auto;padding:10px 20px}
+  #about .sub{margin-bottom:0}
+  #about dt{margin-top:4px}
+  #about button{margin-top:8px}
+}
+</style>
+
+<script type="text/plain" id="webpage"><!DOCTYPE html>
+<html lang="{{IDIOMA}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{TITULO}}</title>
+<style>
+{{ESTILO}}</style>
+</head>
+<body>
+<header><h1>{{TITULO}}</h1><button id="restart">{{REINICIAR}}</button></header>
+<main id="story"></main>
+<noscript><p>{{AVISO}}</p></noscript>
+<script>{{INK}}<\/script>
+<script>{{HISTORIA}}<\/script>
+<script>{{JUEGO}}<\/script>
+</body>
+</html>
+</script>
+<script type="text/plain" id="webstyle">body{margin:0 auto;max-width:640px;padding:20px;font:18px/1.6 Georgia,serif;background:#faf8f4;color:#1d2330}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{font-size:24px}
+button{font:inherit;padding:8px 14px;border:1px solid #cfc8bd;border-radius:8px;background:#fff;color:inherit;cursor:pointer}
+.choices{display:flex;flex-direction:column;gap:8px;margin:24px 0}
+.picked{color:#4453c7;font-style:italic}
+.end{text-align:center;color:#667085}
+@media (prefers-color-scheme:dark){body{background:#12141b;color:#e7e8ee}button{background:#1a1d27;border-color:#2c3040}.picked{color:#8e9bff}}
+</script>
+<script type="text/plain" id="webmain">(function () {
+  var story = new inkjs.Story(storyContent);
+  story.allowExternalFunctionFallbacks = true;
+  var out = document.getElementById('story');
+
+  function add(tag, cls, text) {
+    var el = document.createElement(tag);
+    el.className = cls;
+    el.textContent = text || '';
+    out.appendChild(el);
+    return el;
+  }
+
+  function next() {
+    while (story.canContinue) {
+      var text = story.Continue().trim();
+      if (!text) continue;
+      var m = text.match(/^([A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñü ]{0,20}):\s+([\s\S]*)$/);
+      var p = add('p', 'line', m ? '' : text);
+      if (m) {
+        var who = document.createElement('b');
+        who.textContent = m[1] + ': ';
+        p.appendChild(who);
+        p.appendChild(document.createTextNode(m[2]));
+      }
+    }
+    if (!story.currentChoices.length) { add('p', 'end', '{{FIN}}'); return; }
+    var box = add('div', 'choices');
+    story.currentChoices.forEach(function (choice) {
+      var button = document.createElement('button');
+      button.textContent = choice.text;
+      button.onclick = function () {
+        out.removeChild(box);
+        var picked = add('p', 'picked', choice.text);
+        story.ChooseChoiceIndex(choice.index);
+        next();
+        picked.scrollIntoView({ behavior: 'smooth' });
+      };
+      box.appendChild(button);
+    });
+  }
+
+  document.getElementById('restart').onclick = function () {
+    story.ResetState();
+    out.textContent = '';
+    next();
+    window.scrollTo(0, 0);
+  };
+  next();
+})();
+</script>
+<script type="text/plain" id="sample-en">// A short example inspired by Romeo and Juliet: try changing it
+VAR affection = 0
+VAR tension = 0
+
+-> ball
+
+=== ball ===
+# background: ball
+Verona. At the Capulet ball, among masks and music, you see her for the first time.
+Juliet: I have not seen you before. Who is hiding behind that mask?
+* [Answer with a verse]
+    Romeo: Someone who did not know how to look until tonight.
+    Juliet: You speak too well for a stranger.
+    ~ affection += 1
+* [Hide your name]
+    Romeo: Just another guest.
+    Juliet: Guests do not look at me like that.
+    ~ tension += 1
+- -> balcony
+
+=== balcony ===
+# background: balcony
+Hours later, in the orchard, a light appears on the balcony.
+Juliet: Romeo, why did you have to be a Montague?
+* [Step out of the shadows]
+    Romeo: If my name hurts you, I give it up tonight.
+    ~ affection += 1
+* [Stay hidden]
+    Juliet: I know you are there. Leaves do not sigh.
+    ~ tension += 1
+* {affection > 0} [Promise to come back]
+    Juliet: Come back before I change my mind.
+    ~ affection += 1
+- Nurse: Juliet! {tension > 0: Your cousin Tybalt has been asking questions.|It is very late, child.}
+{affection >= 2: -> promise}
+-> farewell
+
+=== promise ===
+# background: dawn
+Juliet: Tomorrow, in Friar Laurence's cell. Do not fail me.
+ENDING: The promise.
+-> END
+
+=== farewell ===
+Juliet: Perhaps in another life our names will not weigh so much.
+ENDING: The farewell.
+-> END
+</script>
+<script type="text/plain" id="sample-es">// Ejemplo corto inspirado en Romeo y Julieta: prueba a cambiarlo
+VAR afinidad = 0
+VAR tension = 0
+
+-> baile
+
+=== baile ===
+# fondo: baile
+Verona. En el baile de los Capuleto, entre máscaras y música, la ves por primera vez.
+Julieta: No te había visto antes. ¿Quién se esconde tras esa máscara?
+* [Responder con un verso]
+    Romeo: Alguien que hasta esta noche no sabía mirar.
+    Julieta: Hablas demasiado bien para ser un desconocido.
+    ~ afinidad += 1
+* [Ocultar tu nombre]
+    Romeo: Solo un invitado más.
+    Julieta: Los invitados no miran así.
+    ~ tension += 1
+- -> balcon
+
+=== balcon ===
+# fondo: balcon
+Horas después, en el huerto, una luz se enciende en el balcón.
+Julieta: Romeo, ¿por qué tenías que ser un Montesco?
+* [Salir de las sombras]
+    Romeo: Si mi nombre te hiere, esta noche lo dejo.
+    ~ afinidad += 1
+* [Seguir escondido]
+    Julieta: Sé que estás ahí. Las hojas no suspiran.
+    ~ tension += 1
+* {afinidad > 0} [Prometerle volver]
+    Julieta: Vuelve antes de que me arrepienta.
+    ~ afinidad += 1
+- Nodriza: ¡Julieta! {tension > 0: Tu primo Tebaldo anda haciendo preguntas.|Ya es muy tarde, niña.}
+{afinidad >= 2: -> promesa}
+-> despedida
+
+=== promesa ===
+# fondo: amanecer
+Julieta: Mañana, en la celda de fray Lorenzo. No faltes.
+FINAL: La promesa.
+-> END
+
+=== despedida ===
+Julieta: Quizá en otra vida nuestros apellidos no pesen.
+FINAL: La despedida.
+-> END
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/inkjs@2.4.0/dist/ink-full.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),src=$('src'),hl=$('hl'),KEY='tintero-ink';
+/* ---------- Idioma: inglés por defecto; español como opción ---------- */
+let LANG='en';try{if(localStorage.getItem('inker-lang')==='es')LANG='es';}catch(e){}
+const LOCALE=LANG==='es'?'es-PE':'en-US';
+/* el WebView de algunos teléfonos es antiguo: nada de Object.hasOwn ni replaceAll */
+const has=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+const EN={"En Documentos":"In Documents","Compartido":"Shared","+ Nuevo proyecto":"+ New project","Nombre del proyecto":"Project name","mi_novela":"my_novel","Empezar con el ejemplo":"Start with the example","Cancelar":"Cancel","Crear":"Create","Importar proyecto (.zip o .ink)":"Import project (.zip or .ink)","Guía de ink":"Guide to ink","Mis proyectos":"My projects","Cada proyecto es una carpeta en Documentos/Inker.":"Each project is a folder in Documents/Inker.","Información de la app":"About this app","‹ Volver":"‹ Back","Editor de ink":"ink editor","Versión":"Version","Última actualización":"Last update","Desarrollado por":"Developed by","Cerrar":"Close","Archivos":"Files","El principal une a los demás con INCLUDE.":"The main file joins the others with INCLUDE.","capitulo1":"chapter1","Nombre del archivo nuevo":"New file name","Abrir archivo":"Open file","Ir a…":"Go to…","Vista":"View","Copiar a ▾":"Copy ▾","Exportar ▾":"Export ▾","Estadísticas":"Statistics","Borrar todo":"Clear all","Código ink":"ink code","Sugerencias":"Suggestions","Insertar símbolos":"Insert symbols","Copiar .ink":"Copy .ink","Copiar JSON":"Copy JSON","Exportar .ink":"Export .ink","Archivo JSON":"JSON file","Página web (.html)":"Web page (.html)","Solo story.js":"story.js only","↶ Retroceder":"↶ Step back","↻ Reiniciar":"↻ Restart","Historial":"History","Observar":"Watch","Tamaño de letra":"Text size","Buscar knot, variable o texto":"Search knot, variable or text","Buscar":"Search","Insertar ink":"Insert ink","Letra más pequeña":"Smaller text","Letra más grande":"Larger text","Modo Focus":"Focus mode","Autocompletado":"Autocomplete","Expresiones de ink que quieres ver al jugar: puntos + 1, vida > 0, nombre_de_un_knot (veces visitado).":"ink expressions to watch while playing: points + 1, health > 0, a_knot_name (visit count).","Expresión nueva":"New expression","Añadir":"Add","Volver a mis proyectos":"Back to my projects","Escribir":"Write","▶ Jugar":"▶ Play","Revisar":"Check","Volviste a este punto":"Back to this point","Parece un bucle sin fin":"This looks like an endless loop","Hay errores en el texto. Mira la pestaña Revisar.":"There are errors in the text. See the Check tab.","Toca un diálogo u opción para volver ahí.":"Tap a line or a choice to go back there.","Fin de la historia.":"End of the story.","Seguir ▸":"Continue ▸","Elige una opción":"Pick a choice","Toca para seguir ▸":"Tap to continue ▸","Quitar {0}":"Remove {0}","Primero corrige los errores del texto":"Fix the errors in the text first","No es una expresión válida en esta historia":"Not a valid expression in this story","Falta el archivo \"{0}\". Créalo en Archivos":"Missing file \"{0}\". Create it in Files","No se pudo cargar inkjs. Revisa tu conexión y recarga.":"Could not load inkjs. Check your connection and reload.","Ir a {0} ›":"Go to {0} ›","línea {0}":"line {0}","archivo":"file","texto":"text","knot":"knot","stitch":"stitch","función":"function","etiqueta":"label","variable":"variable","Sin resultados.":"No results.","Todavía no hay knots. Escribe para buscar en el texto.":"No knots yet. Type to search the text.","Sin errores detectados.":"No errors found.","Revisado con el compilador de inkjs 2.4.0.":"Checked with the inkjs 2.4.0 compiler.","Copiado":"Copied","Corrige los errores":"Fix the errors","No hay texto":"No text","No se pudo copiar":"Could not copy","Exportado":"Exported","Revisa Descargas":"Check Downloads","En su carpeta":"In its folder","Corrige los errores para exportar":"Fix the errors before exporting","No se pudo exportar":"Could not export","Terminar de escribir":"Done writing","Deshacer":"Undo","Rehacer":"Redo","Insertar un fragmento de ink":"Insert an ink snippet","¿Seguro?":"Sure?","=== nombre ===\n":"=== name ===\n","VAR nombre = 0":"VAR name = 0","Estructura":"Structure","Knot":"Knot","Stitch":"Stitch","Divert":"Divert","Terminar la historia":"End the story","Incluir otro archivo":"Include another file","Opciones":"Choices","Opción de una sola vez":"One-time choice","Opción que se repite":"Repeatable choice","Texto solo en el botón":"Button-only text","Opción con condición":"Conditional choice","Opciones y reunión":"Choices and gather","Opción de respaldo":"Fallback choice","Texto":"Text","Diálogo":"Dialogue","Comentario":"Comment","Pendiente (TODO)":"To-do (TODO)","Tag":"Tag","Unir líneas (glue)":"Join lines (glue)","Variables":"Variables","Declarar variable":"Declare variable","Constante":"Constant","Lista":"List","Cambiar valor":"Change value","Mostrar en el texto":"Show in the text","Condiciones":"Conditions","Si / si no, en una línea":"If / else, in one line","Bloque si / si no":"If / else block","Varios casos":"Several cases","Variaciones de texto":"Text variations","En orden y se queda en la última":"In order, stays on the last","En ciclo":"Cycle","Una vez cada una, luego nada":"Once each, then nothing","Al azar":"Shuffle","Avanzado":"Advanced","Función":"Function","Usar una función":"Use a function","Túnel (ir y volver)":"Tunnel (go and return)","Volver de un túnel":"Return from a tunnel","Hilo":"Thread","Veces visitado":"Visit count","=== §nombre§ ===\n":"=== §name§ ===\n","= §nombre§\n":"= §name§\n","-> §destino§":"-> §target§","INCLUDE §archivo§.ink\n":"INCLUDE §file§.ink\n","* §Texto de la opción§\n":"* §Choice text§\n","+ §Texto de la opción§\n":"+ §Choice text§\n","* [§Texto del botón§]\n":"* [§Button text§]\n","* {§puntos > 0§} [Opción]\n":"* {§points > 0§} [Choice]\n","* [§Primera§]\n    Respuesta uno.\n* [Segunda]\n    Respuesta dos.\n- Siguen juntas.\n":"* [§First§]\n    Answer one.\n* [Second]\n    Answer two.\n- They continue together.\n","* -> §destino§\n":"* -> §target§\n","§Personaje§: Hola.\n":"§Character§: Hello.\n","// §nota§\n":"// §note§\n","TODO: §por hacer§\n":"TODO: §to do§\n","VAR §puntos§ = 0\n":"VAR §points§ = 0\n","CONST §MAXIMO§ = 10\n":"CONST §MAXIMUM§ = 10\n","LIST §estado§ = (tranquila), alerta, huyendo\n":"LIST §state§ = (calm), alert, fleeing\n","~ §puntos§ += 1\n":"~ §points§ += 1\n","{§puntos§}":"{§points§}","{§puntos > 0§: Texto si se cumple|Texto si no}":"{§points > 0§: Text if true|Text if not}","{ §puntos > 0§:\n    Se cumple.\n- else:\n    No se cumple.\n}\n":"{ §points > 0§:\n    It is true.\n- else:\n    It is not.\n}\n","{\n- §puntos > 5§:\n    Muchos.\n- puntos > 0:\n    Algunos.\n- else:\n    Ninguno.\n}\n":"{\n- §points > 5§:\n    Many.\n- points > 0:\n    Some.\n- else:\n    None.\n}\n","{§Primera§|Segunda|Última}":"{§First§|Second|Last}","{&§Una§|Dos|Tres}":"{&§One§|Two|Three}","{!§Una§|Dos}":"{!§One§|Two}","{~§Una§|Dos|Tres}":"{~§One§|Two|Three}","=== function §doble§(x) ===\n~ return x * 2\n":"=== function §double§(x) ===\n~ return x * 2\n","~ temp §resultado§ = RANDOM(1, 6)\n":"~ temp §result§ = RANDOM(1, 6)\n","-> §destino§ ->\n":"-> §target§ ->\n","<- §destino§\n":"<- §target§\n","{§nombre_del_knot§}":"{§knot_name§}","Palabras (aprox.)":"Words (approx.)","Knots":"Knots","Stitches":"Stitches","Funciones":"Functions","Reuniones (-)":"Gathers (-)","Diverts (->)":"Diverts (->)","Variables y listas":"Variables and lists","Archivos .ink":".ink files","Vista del editor":"Editor view","Activado":"On","Desactivado":"Off","Automático":"Auto","Claro":"Light","Oscuro":"Dark","Tema: {0}":"Theme: {0}","11 de diciembre de 2026":"December 11, 2026","Por definir":"To be defined","Aquí no se puede guardar. Exporta tus proyectos antes de cerrar.":"Cannot save here. Export your projects before closing.","No se pudo guardar en la carpeta. Revisa el permiso.":"Could not save to the folder. Check the permission.","‹ ⚠ sin guardar":"‹ ⚠ not saved","Compartir .ink":"Share .ink","Preparando las carpetas…":"Preparing folders…","{0} proyecto(s) no se pudieron pasar a su carpeta. Siguen guardados dentro de la app.":"{0} project(s) could not be moved to their folder. They are still saved inside the app.","No se pudo leer la carpeta Documentos/Inker.":"Could not read the Documents/Inker folder.","Para guardar cada proyecto como carpeta, elige la carpeta Documentos (o Documentos/Inker).":"To save each project as a folder, pick the Documents folder (or Documents/Inker).","Para guardar cada proyecto como carpeta en Documentos/Inker, Inker necesita permiso de almacenamiento.":"To save each project as a folder in Documents/Inker, Inker needs storage permission.","Elegir carpeta":"Pick folder","Dar permiso":"Allow","Sin permiso, los proyectos siguen guardados solo dentro de la app.":"Without permission, projects stay saved only inside the app.","No se pudo pedir el permiso.":"Could not ask for the permission.","La carpeta de ese proyecto ya no está.":"That project folder is gone.","historia.ink":"story.ink","proyecto":"project","Elige un archivo .zip, .ink o .txt":"Pick a .zip, .ink or .txt file","No se pudo cargar el lector de .zip":"Could not load the .zip reader","El .zip está dañado o no se puede leer":"The .zip is damaged or cannot be read","El .zip no tiene ningún archivo .ink":"The .zip has no .ink file","Todavía no hay proyectos. Crea o importa uno.":"No projects yet. Create or import one.","Exportar .zip":"Export .zip","Borrar":"Delete","Editado: {0}":"Edited: {0}","No se pudo":"Failed","¿Borrar carpeta?":"Delete folder?","¿Borrar?":"Delete?","No se pudo borrar":"Could not delete","Ponle un nombre al proyecto":"Give the project a name","Borrador anterior":"Previous draft","No se pudo acceder a las carpetas.":"Could not access the folders.","principal":"main","Borrar {0}":"Delete {0}","No se pudo borrar el archivo":"Could not delete the file","Ponle un nombre al archivo":"Give the file a name","Ya existe un archivo con ese nombre":"A file with that name already exists","Archivo creado e incluido":"File created and included","Fin":"The End","Reiniciar":"Restart","Para jugar, abre este archivo con un navegador, por ejemplo Chrome.":"To play, open this file with a browser, for example Chrome.","Julieta: ¿Quién anda ahí?":"Juliet: Who is there?","Buscar y reemplazar":"Find and replace","Reemplazar con":"Replace with","Distinguir mayúsculas":"Match case","Palabra completa":"Whole word","Todos los archivos":"All files","Reemplazar":"Replace","Reemplazar todo":"Replace all","{0} coincidencia":"{0} match","{0} coincidencias":"{0} matches","{0} coincidencias en {1} archivos":"{0} matches in {1} files","Reemplazado":"Replaced","Reemplazados: {0}":"Replaced: {0}","Descargar":"Download","Buscar actualizaciones":"Check for updates","Buscando…":"Checking…","Estás al día":"You are up to date","Nueva versión {0} disponible":"New version {0} available","No se pudo comprobar. Revisa tu conexión.":"Could not check. Check your connection.","Todavía no hay versiones publicadas.":"No versions published yet."};
+const L=(text,...args)=>args.reduce((r,v,i)=>r.replace('{'+i+'}',()=>v),LANG==='es'?text:(has(EN,text)?EN[text]:text));
+/* los textos fijos del HTML están en español: aquí se cambian por los del idioma elegido */
+function translatePage(){
+  document.documentElement.lang=LANG;
+  document.querySelector(`#guidebody>div:not([lang=${LANG}])`).remove();
+  if(LANG==='es')return;
+  const walk=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,{acceptNode:n=>
+    n.parentElement.closest('script,style,textarea,#guidebody')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+  for(let n;(n=walk.nextNode());){const key=n.data.trim();if(key&&has(EN,key))n.data=n.data.replace(key,()=>EN[key]);}
+  for(const a of['aria-label','placeholder'])for(const e of document.querySelectorAll(`[${a}]`)){const v=e.getAttribute(a);if(has(EN,v))e.setAttribute(a,EN[v]);}
+}
+translatePage();
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const span=(c,s)=>`<span class="${c}">${s}</span>`;
+function paint(){
+  hl.innerHTML=src.value.split('\n').map(raw=>{
+    let l=esc(raw);
+    if(/^\s*(\/\/|TODO)/.test(raw))return span('g',l);
+    if(/^\s*==?/.test(raw))return span('k',l);
+    if(/^\s*(VAR|CONST|~|LIST|INCLUDE|EXTERNAL)/.test(raw))return span('l',l);
+    return l.replace(/^(\s*)((?:[*+]\s*)+|(?:-(?!&gt;)\s*)+)/,(m,a,b)=>a+span('c',b))
+      .replace(/(-&gt;(?:[ \t]*[\w.]+)?)|(\{[^}]*\}|\[[^\]]*\])|(#.*$)/g,(m,a,b,c)=>a?span('d',a):b?span('l',b):span('g',c));
+  }).join('\n')+'\n ';
+  hl.scrollTop=src.scrollTop;
+  mark();
+}
+
+/* ---------- Subrayados ---------- */
+function mark(){
+  const lines=src.value.split('\n');
+  $('marks').innerHTML=lines.map((l,i)=>{
+    const here=issues.filter(x=>x.file===file&&x.n===i+1);
+    const x=here.find(y=>!y.warn)||here[0];
+    if(!x)return esc(l);
+    const from=x.from??l.search(/\S|$/),to=x.to??l.trimEnd().length;
+    return esc(l.slice(0,from))+`<u class="${x.warn?'':'e'}">${esc(l.slice(from,to))}</u>`+esc(l.slice(to));
+  }).join('\n')+'\n ';
+  $('marks').scrollTop=src.scrollTop;
+  hint();
+}
+function hint(){
+  const n=src.value.slice(0,src.selectionStart).split('\n').length;
+  const here=issues.filter(x=>x.file===file&&x.n===n),box=$('hint');
+  box.hidden=!here.length||document.activeElement!==src;
+  box.className=here.some(x=>!x.warn)?'e':'';
+  box.textContent=here.map(x=>x.msg).join(' · ');
+}
+document.addEventListener('selectionchange',()=>{if(document.activeElement===src){hint();assist();}});
+
+/* ---------- inkjs: compilar y jugar ---------- */
+/* ---------- Archivos del proyecto: el principal y los que une con INCLUDE ---------- */
+const enc=new TextEncoder(),dec=new TextDecoder();
+let file=''; /* el que se está editando */
+const inkFiles=()=>[current.main,...Object.keys(current.files).filter(k=>/\.ink$/i.test(k)&&k!==current.main).sort()];
+const fileText=path=>path===file?src.value:path===current.main?current.ink:dec.decode(current.files[path]);
+function findInk(name){
+  const want=name.trim().replace(/\\/g,'/').replace(/^\.\//,''),all=inkFiles();
+  return all.find(p=>p===want)||all.find(p=>p.toLowerCase()===want.toLowerCase());
+}
+const project=()=>inkFiles().map(p=>p+'\0'+fileText(p)).join('\0');
+
+function compile(extra=''){
+  const issues=[];let story=null;const main=current.main;
+  const add=msg=>{
+    const m=msg.match(/^(\w+(?: \w+)?):\s*(?:'(.*?)' )?line (\d+):\s*(.*)$/s);
+    const issue={file:m&&m[2]&&findInk(m[2])||main,n:m?+m[3]:0,msg:m?m[4]:msg,warn:!/^(RUNTIME )?ERROR/.test(msg)};
+    const lost=issue.msg.match(/^Failed to load: '(.*?)'/);
+    if(lost)issue.msg=L('Falta el archivo "{0}". Créalo en Archivos',lost[1]);
+    issues.push(issue);
+  };
+  if(!window.inkjs)add('ERROR: '+L('No se pudo cargar inkjs. Revisa tu conexión y recarga.'));
+  else try{story=new inkjs.Compiler(fileText(main)+extra,{sourceFilename:main,errorHandler:add,fileHandler:{
+    ResolveInkFilename:name=>findInk(name)||name,
+    LoadInkFileContents:name=>{const path=findInk(name);if(!path)throw Error('no existe');return fileText(path);}}}).Compile();}
+  catch(e){if(!issues.some(x=>!x.warn))add('ERROR: '+e.message);}
+  if(issues.some(x=>!x.warn))story=null;
+  return{story,issues:issues.sort((a,b)=>a.file.localeCompare(b.file)||a.n-b.n)};
+}
+
+/* ---------- Reproductor ---------- */
+let S;
+const past_=[]; /* el estado antes de cada elección, para retroceder */
+const trail={choices:[],since:0,seed:null}; /* lo elegido, para volver al mismo punto tras editar */
+const pref=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:v==='1';}catch(e){return d;}};
+const setPref=(k,v)=>{try{localStorage.setItem(k,v?'1':'0');}catch(e){}};
+let showTags=pref('tintero-tags',true),showLog=pref('tintero-historial',false);
+const el=(tag,cls,text='')=>Object.assign(document.createElement(tag),{className:cls,textContent:text});
+const forget=()=>{trail.choices=[];trail.since=0;trail.seed=null;};
+const tagChips=tags=>showTags?(tags||[]).map(t=>el('span','','# '+t)):[];
+function show(who,say,hint='',tags){
+  $('who').textContent=who;$('say').textContent=say;$('next').textContent=hint;
+  $('tags').className='tagline';$('tags').replaceChildren(...tagChips(tags));
+}
+
+/* ---------- Expresiones observadas ---------- */
+let watches=[];
+const watchKey=()=>'tintero-obs-'+(current?current.name:'');
+const loadWatches=()=>{try{watches=JSON.parse(localStorage.getItem(watchKey()))||[];}catch(e){watches=[];}};
+const saveWatches=()=>{try{localStorage.setItem(watchKey(),JSON.stringify(watches));}catch(e){}};
+/* cada expresión se compila como una función de ink añadida al final del principal */
+const watchCode=list=>list.map(([e,i])=>`\n=== function tinteroObs${i}() ===\n~ return ${e}\n`).join('');
+function compileForPlay(){
+  let ok=watches.map((e,i)=>[e,i]),r=compile(watchCode(ok));
+  if(!r.story&&ok.length){ok=ok.filter(x=>compile(watchCode([x])).story);r=compile(watchCode(ok));}
+  return{story:r.story,ok:new Set(ok.map(x=>x[1]))};
+}
+function hud(){
+  const chips=S.names.map(k=>el('span','',`${k}: ${S.story.variablesState.$(k)}`));
+  watches.forEach((e,i)=>{let v='?';
+    if(S.ok.has(i))try{const r=S.story.EvaluateFunction('tinteroObs'+i);v=r===null||r===undefined?'—':String(r);}catch(err){}
+    chips.push(el('span','',`👁 ${e}: ${v}`));});
+  S.error=null;
+  $('vars').replaceChildren(...chips);
+}
+
+function start(stay){ /* stay: no seguir avanzando en el historial */
+  $('stage').dataset.bg='';$('vars').replaceChildren();$('choices').replaceChildren();$('log').replaceChildren();S=null;
+  past_.length=0;stepButton();
+  const{story,ok}=compileForPlay();
+  if(!story){$('log').hidden=true;$('box').hidden=false;show('Error',L('Hay errores en el texto. Mira la pestaña Revisar.'));return;}
+  if(trail.seed===null)trail.seed=story.state.storySeed;else story.state.storySeed=trail.seed;
+  S={story,ok,names:inkFiles().flatMap(p=>[...fileText(p).matchAll(/^\s*VAR\s+([\p{L}\p{N}_]+)/gmu)].map(m=>m[1])),log:[],line:null,bg:'',waiting:false,ended:false};
+  story.onError=(msg,type)=>{if(type===2)S.error=msg;};
+  /* repetir lo elegido hasta donde se pueda */
+  const wanted=trail.choices,since=trail.since;trail.choices=[];trail.since=0;
+  guarded(()=>{
+    for(const w of wanted){
+      runOn();
+      const cs=story.currentChoices;
+      const c=cs.find(x=>x.text===w.text&&x.index===w.index)||cs.find(x=>x.text===w.text)||(cs.length===w.of?cs[w.index]:null);
+      if(!c)break;
+      choose(c);
+    }
+    for(let i=0;i<Math.max(1,since)&&story.canContinue;i++)nextBox();
+    if(!trail.since&&!story.canContinue&&!story.currentChoices.length)S.ended=true;
+    if(showLog&&stay!==true)runOn();
+  });
+}
+/* Volver a una entrada del historial: se rehace la historia hasta ahí.
+   Un diálogo: queda como el último leído. Una opción: se vuelve a elegir. */
+function goBack(i){
+  const before=S.log.slice(0,i),picked=before.filter(x=>x.choice!==undefined).length;
+  const lines=before.length-before.map(x=>x.choice!==undefined).lastIndexOf(true)-1;
+  trail.choices.length=picked;trail.since=lines+(S.log[i].choice===undefined?1:0);
+  start(true);flash(L('Volviste a este punto'));
+}
+/* avanza hasta el siguiente cuadro de texto */
+function nextBox(){
+  const st=S.story;let text='';const tags=[];
+  while(!text&&st.canContinue){
+    st.ContinueAsync(500);
+    if(!st.asyncContinueComplete)throw Error(L('Parece un bucle sin fin'));
+    text=st.currentText.trim();
+    for(const g of st.currentTags){tags.push(g);const m=g.match(/^(?:fondo|background):\s*(\w+)/);if(m)S.bg=m[1];}
+    if(S.error)throw Error(S.error);
+  }
+  if(!text)return false;
+  const m=text.match(/^([\p{Lu}][\p{L} ]{0,20}):\s+(.*)$/su);
+  S.line={who:m?m[1]:'',say:m?m[2]:text,tags};S.log.push(S.line);trail.since++;
+  return true;
+}
+/* hasta la próxima elección o el final */
+function runOn(){for(let i=0;i<500&&S.story.canContinue;i++)nextBox();}
+function choose(c){
+  const st=S.story;
+  past_.push({json:st.state.ToJson(),line:S.line,bg:S.bg,log:S.log.length,since:trail.since});
+  trail.choices.push({text:c.text,index:c.index,of:st.currentChoices.length});trail.since=0;
+  S.log.push({choice:c.text});S.ended=false;
+  st.ChooseChoiceIndex(c.index);
+}
+function advance(){
+  guarded(()=>{
+    if(!nextBox()&&!S.story.canContinue&&!S.story.currentChoices.length)S.ended=true;
+    if(showLog)runOn();
+  });
+}
+function guarded(fn){
+  $('choices').replaceChildren();S.waiting=false;
+  try{fn();render();}
+  catch(e){$('log').hidden=true;$('box').hidden=false;show('Error',e.message);}
+  stepButton();toBottom();
+}
+function render(){
+  const st=S.story,choices=st.currentChoices,finished=!choices.length&&!st.canContinue;
+  $('stage').dataset.bg=S.bg;hud();
+  $('log').hidden=!showLog;$('box').hidden=showLog;
+  if(showLog){
+    const items=S.log.map((x,i)=>{
+      const d=el('button',x.choice!==undefined?'picked':'entry',x.choice??'');d.type='button';d.onclick=()=>goBack(i);
+      if(x.choice!==undefined)return d;
+      const t=el('span','tagline');
+      if(x.who)d.append(el('b','',x.who));
+      t.append(...tagChips(x.tags));d.append(el('span','',x.say),t);return d;
+    });
+    if(items.length)items.unshift(el('div','end',L('Toca un diálogo u opción para volver ahí.')));
+    if(finished)items.push(el('div','end',L('Fin de la historia.')));
+    else if(st.canContinue){const more=el('button','more',L('Seguir ▸'));more.type='button';more.onclick=advance;items.push(more);}
+    $('log').replaceChildren(...items);
+  }
+  const line=S.line||{who:'',say:''};
+  if(choices.length){show(line.who,line.say,L('Elige una opción'),line.tags);showChoices();}
+  else if(st.canContinue){S.waiting=true;show(line.who,line.say,L('Toca para seguir ▸'),line.tags);}
+  else if(S.line&&!S.ended){S.waiting=true;show(line.who,line.say,L('Toca para seguir ▸'),line.tags);}
+  else show('',L('Fin de la historia.'));
+}
+function stepButton(){$('stepback').setAttribute('aria-disabled',!past_.length);}
+function showChoices(){
+  $('choices').replaceChildren(...S.story.currentChoices.map(c=>{const b=el('button','',c.text);b.onclick=()=>{choose(c);advance();};return b;}));
+}
+function stepBack(){
+  const was=S&&past_.pop();if(!was)return;
+  S.story.state.LoadJson(was.json);S.error=null;S.ended=false;S.line=was.line;S.bg=was.bg;S.log.length=was.log;
+  trail.choices.pop();trail.since=was.since;
+  guarded(()=>{});
+}
+$('stepback').onclick=stepBack;
+/* el cuadro de diálogo queda a la vista aunque las opciones no quepan */
+function toBottom(){$('stage').scrollTop=$('stage').scrollHeight;}
+addEventListener('resize',()=>{if(!$('play').hidden)toBottom();});
+$('box').onclick=()=>{
+  if(!S||!S.waiting)return;
+  if(S.story.canContinue)advance();else{S.ended=true;guarded(()=>{});}
+};
+$('restart').onclick=()=>{forget();start();};
+function pressed(){$('logbtn').setAttribute('aria-pressed',showLog);$('tagsbtn').setAttribute('aria-pressed',showTags);}
+$('logbtn').onclick=()=>{showLog=!showLog;setPref('tintero-historial',showLog);pressed();if(S)guarded(()=>{if(showLog)runOn();});};
+$('tagsbtn').onclick=()=>{showTags=!showTags;setPref('tintero-tags',showTags);pressed();if(S)guarded(()=>{});};
+pressed();
+
+function listWatches(){
+  $('watchlist').replaceChildren(...watches.map((e,i)=>{
+    const row=el('div','file'),del=el('button','','✕');del.type='button';del.setAttribute('aria-label',L('Quitar {0}',e));
+    del.onclick=()=>{watches.splice(i,1);saveWatches();listWatches();start();};
+    row.append(el('span','',e),del);return row;
+  }));
+}
+$('watchbtn').onclick=()=>{$('watchmsg').textContent='';$('watchexpr').value='';listWatches();$('watchdlg').showModal();};
+$('watchclose').onclick=()=>$('watchdlg').close();
+$('newwatch').onsubmit=e=>{
+  e.preventDefault();const expr=$('watchexpr').value.trim();if(!expr)return;
+  if(!compile().story){$('watchmsg').textContent=L('Primero corrige los errores del texto');return;}
+  if(!compile(watchCode([[expr,0]])).story){$('watchmsg').textContent=L('No es una expresión válida en esta historia');return;}
+  watches.push(expr);saveWatches();$('watchmsg').textContent='';$('watchexpr').value='';listWatches();start();
+};
+
+/* ---------- Nombres del proyecto: knots, stitches, etiquetas y variables ---------- */
+function symbols(){
+  const out=[];
+  for(const path of inkFiles()){
+    let knot='',stitch='';
+    fileText(path).split('\n').forEach((l,i)=>{
+      const add=(kind,name,full)=>out.push({kind,name,full,knot,path,n:i+1});let m;
+      if(m=l.match(/^\s*==+\s*(function\s+)?([\p{L}\p{N}_]+)/u)){knot=m[2];stitch='';add(m[1]?'función':'knot',knot,knot);}
+      else if(m=l.match(/^\s*=\s*([\p{L}\p{N}_]+)/u)){stitch=m[1];add('stitch',stitch,knot?knot+'.'+stitch:stitch);}
+      else if(m=l.match(/^\s*(?:(?:[*+]\s*)+|(?:-(?!>)\s*)+)\(\s*([\p{L}\p{N}_]+)\s*\)/u))add('etiqueta',m[1],[knot,stitch,m[1]].filter(Boolean).join('.'));
+      else if(m=l.match(/^\s*(?:VAR|CONST|LIST)\s+([\p{L}\p{N}_]+)/u))add('variable',m[1],m[1]);
+    });
+  }
+  return out;
+}
+const knotAt=(all,line)=>all.filter(x=>x.path===file&&x.n<=line&&(x.kind==='knot'||x.kind==='función')).pop()?.name||'';
+function resolve(target,line){
+  const all=symbols().filter(x=>x.kind!=='variable'),here=knotAt(all,line);
+  return all.find(x=>x.full===here+'.'+target)||all.find(x=>x.full===target)
+    ||all.find(x=>x.knot===here&&x.name===target)||all.find(x=>x.name===target);
+}
+
+/* ---------- Ayudas al escribir: ir al destino y autocompletar ---------- */
+function suggestions(before,line){
+  const all=symbols();let m,pool,prefix,tail='';
+  if(m=before.match(/(?:->|<-)[ \t]*([\p{L}\p{N}_.]*)$/u)){
+    const here=knotAt(all,line);prefix=m[1];
+    pool=all.filter(x=>x.kind==='knot'||x.kind==='stitch'||x.kind==='etiqueta').map(x=>x.knot===here&&x.kind!=='knot'?x.name:x.full).concat('END','DONE');
+  }else if((/^\s*~/.test(before)||before.lastIndexOf('{')>before.lastIndexOf('}'))&&(m=before.match(/([\p{L}_][\p{L}\p{N}_.]*)$/u))){
+    prefix=m[1];pool=all.filter(x=>x.kind==='variable'||x.kind==='función'||x.kind==='knot').map(x=>x.name);
+  }else if(m=before.match(/^\s*(?:[*+-]\s*)*(\p{Lu}\p{L}*)$/u)){
+    prefix=m[1];tail=': ';
+    pool=inkFiles().flatMap(p=>[...fileText(p).matchAll(/^\s*(?:[*+-]\s*)*(\p{Lu}[\p{L} ]{0,20}):\s/gmu)].map(x=>x[1]));
+  }else return[];
+  const want=prefix.toLowerCase();
+  return[...new Set(pool)].filter(w=>w!==prefix&&w.toLowerCase().startsWith(want)).slice(0,20).map(word=>({word,prefix,tail}));
+}
+let focusOn=false,autoOn=true;
+try{focusOn=localStorage.getItem('tintero-focus')==='1';autoOn=localStorage.getItem('tintero-auto')!=='0';}catch(e){}
+function assist(){
+  const bar=$('assist');
+  if(document.activeElement!==src){bar.hidden=true;return;}
+  const at=src.selectionStart,v=src.value,from=v.lastIndexOf('\n',at-1)+1,to=v.indexOf('\n',at);
+  const text=v.slice(at?from:0,to<0?v.length:to),col=at?at-from:0,line=v.slice(0,at).split('\n').length,items=[];
+  for(const m of text.matchAll(/(?:->|<-)[ \t]*([\p{L}\p{N}_.]+)/gu)){
+    if(col<m.index||col>m.index+m[0].length)continue;
+    const s=resolve(m[1],line);if(!s)continue;
+    const b=el('button','go',L('Ir a {0} ›',m[1]));b.onclick=()=>jump(s.n,s.path);items.push(b);
+  }
+  if(autoOn&&at===src.selectionEnd)for(const{word,prefix,tail}of suggestions(text.slice(0,col),line)){
+    const b=el('button','',word);
+    b.onclick=()=>{src.setRangeText(word+tail,src.selectionStart-prefix.length,src.selectionStart,'end');src.focus();record(true);refresh();assist();};
+    items.push(b);
+  }
+  bar.replaceChildren(...items);bar.hidden=!items.length;bar.scrollLeft=0;
+}
+$('assist').onpointerdown=e=>e.preventDefault();
+
+/* ---------- Ir a cualquier cosa ---------- */
+function listGoto(){
+  const q=$('gotoq').value.trim().toLowerCase(),all=symbols(),files=inkFiles(),items=[];
+  const add=(title,info,n,path)=>{const b=el('button','',title);b.type='button';b.append(el('small','',info));
+    b.onclick=()=>{$('gotodlg').close();jump(n,path);};items.push(b);};
+  const where=x=>(files.length>1?x.path+', ':'')+L('línea {0}',x.n);
+  if(files.length>1)for(const path of files)if(path.toLowerCase().includes(q))add(path,L('archivo'),0,path);
+  for(const x of all)if(q?x.full.toLowerCase().includes(q):x.kind==='knot'||x.kind==='función'||x.kind==='stitch')
+    add((x.kind==='stitch'&&!q?'   ':'')+(q?x.full:x.name),L(x.kind)+' · '+where(x),x.n,x.path);
+  if(q.length>1)for(const path of files)fileText(path).split('\n').forEach((l,i)=>{
+    if(items.length<60&&l.toLowerCase().includes(q))add(l.trim().slice(0,80),L('texto')+' · '+where({path,n:i+1}),i+1,path);});
+  $('gotolist').replaceChildren(...(items.length?items.slice(0,60):[el('p','',q?L('Sin resultados.'):L('Todavía no hay knots. Escribe para buscar en el texto.'))]));
+}
+$('goto').onclick=()=>{$('gotoq').value='';listGoto();$('gotodlg').showModal();};
+$('gotoq').oninput=listGoto;
+$('gotoq').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('gotolist').querySelector('button')?.click();}};
+$('gotoclose').onclick=()=>$('gotodlg').close();
+
+/* ---------- Buscar y reemplazar ---------- */
+const find={case:false,word:false,all:false};
+let armedAll=0;
+function findRegex(){
+  const q=$('findq').value;if(!q)return null;
+  const esc=q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  return new RegExp((find.word?'(?<![\\p{L}\\p{N}_])':'')+esc+(find.word?'(?![\\p{L}\\p{N}_])':''),'gu'+(find.case?'':'i'));
+}
+const findPaths=()=>find.all?inkFiles():[file];
+function findMatches(){
+  const re=findRegex(),list=[],seen=new Set();let total=0;
+  if(!re)return{list,total,files:0};
+  for(const path of findPaths()){
+    let off=0;
+    fileText(path).split('\n').forEach((line,i)=>{
+      for(const m of line.matchAll(re)){
+        total++;seen.add(path);
+        if(list.length<100)list.push({path,n:i+1,at:off+m.index,col:m.index,len:m[0].length,line});
+      }
+      off+=line.length+1;
+    });
+  }
+  return{list,total,files:seen.size};
+}
+/* escribe el texto nuevo de un archivo, abierto o no, y deja el cambio en su historial */
+function writeText(path,text){
+  if(path===file){const top=src.scrollTop;src.value=text;record(true);src.scrollTop=top;refresh();return;}
+  const h=histories.get(path)||{past:[],future:[]};
+  h.past.push(fileText(path));if(h.past.length>200)h.past.shift();h.future=[];histories.set(path,h);
+  if(path===current.main)current.ink=text;else current.files[path]=enc.encode(text);
+  changed();
+}
+function disarmAll(){clearTimeout(armedAll);armedAll=0;}
+function listFind(){
+  disarmAll();
+  const{list,total,files}=findMatches(),many=find.all&&inkFiles().length>1;
+  $('findcount').textContent=!$('findq').value?'':!total?L('Sin resultados.'):files>1?L('{0} coincidencias en {1} archivos',total,files):L(total===1?'{0} coincidencia':'{0} coincidencias',total);
+  $('findall').hidden=!total;$('findall').textContent=L('Reemplazar todo')+' ('+total+')';
+  $('findlist').replaceChildren(...list.map(x=>{
+    const row=el('div','frow'),go=el('button',''),from=Math.max(0,x.col-30),end=x.col+x.len;
+    go.type='button';
+    go.append(el('span','',(from?'…':'')+x.line.slice(from,x.col)),el('mark','',x.line.slice(x.col,end)),
+      el('span','',x.line.slice(end,end+50)+(end+50<x.line.length?'…':'')),
+      el('small','',(many?x.path+', ':'')+L('línea {0}',x.n)));
+    go.onclick=()=>{
+      $('finddlg').close();jump(x.n,x.path);
+      const start=src.value.split('\n').slice(0,x.n-1).join('\n').length+(x.n>1?1:0)+x.col;
+      src.setSelectionRange(start,start+x.len);
+    };
+    const one=el('button','',L('Reemplazar'));one.type='button';
+    one.onclick=()=>{
+      const t=fileText(x.path);
+      writeText(x.path,t.slice(0,x.at)+$('findr').value+t.slice(x.at+x.len));
+      flash(L('Reemplazado'));listFind();
+    };
+    row.append(go,one);return row;
+  }));
+}
+function openFind(){
+  const sel=src.value.slice(src.selectionStart,src.selectionEnd);
+  if(sel&&sel.length<=60&&!sel.includes('\n'))$('findq').value=sel;
+  const several=inkFiles().length>1;$('findfiles').hidden=!several;if(!several)find.all=false;
+  $('findfiles').setAttribute('aria-pressed',find.all);
+  listFind();$('finddlg').showModal();
+}
+$('findbtn').onclick=openFind;
+$('findq').oninput=listFind;
+$('findq').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('findlist').querySelector('.frow button')?.click();}};
+for(const[id,key]of[['findcase','case'],['findword','word'],['findfiles','all']])
+  $(id).onclick=()=>{find[key]=!find[key];$(id).setAttribute('aria-pressed',find[key]);listFind();};
+$('findall').onclick=()=>{
+  if(!armedAll){$('findall').textContent=L('¿Seguro?');armedAll=setTimeout(listFind,2500);return;}
+  const re=findRegex(),repl=$('findr').value;let count=0;disarmAll();
+  if(!re)return;
+  for(const path of findPaths()){
+    const t=fileText(path);let n=0;
+    const out=t.replace(re,()=>{n++;return repl;});
+    if(n){count+=n;writeText(path,out);}
+  }
+  flash(L('Reemplazados: {0}',count));listFind();
+};
+$('findclose').onclick=()=>$('finddlg').close();
+
+/* ---------- Interfaz ---------- */
+let issues=[],played=null,timer;
+let past=[],future=[],last='',stamp=0;
+function buttons(){$('undo').setAttribute('aria-disabled',!past.length);$('redo').setAttribute('aria-disabled',!future.length);}
+function record(alone){
+  if(src.value===last)return;
+  const now=Date.now();
+  if(alone||now-stamp>700){past.push(last);if(past.length>200)past.shift();}
+  future=[];last=src.value;stamp=alone?0:now;buttons();
+}
+function travel(from,to){
+  if(!from.length)return;
+  const top=src.scrollTop,old=last;to.push(last);last=from.pop();src.value=last;
+  /* dejar el cursor donde ocurrió el cambio */
+  const max=Math.min(old.length,last.length);let a=0,z=0;
+  while(a<max&&old[a]===last[a])a++;
+  while(z<max-a&&old[old.length-1-z]===last[last.length-1-z])z++;
+  src.setSelectionRange(last.length-z,last.length-z);src.scrollTop=top;stamp=0;buttons();refresh();
+}
+function refresh(){
+  paint();
+  issues=compile().issues;mark();
+  $('badge').style.color=issues.some(x=>!x.warn)?'var(--err)':'var(--warn)';
+  $('badge').textContent=issues.length||'';
+  const all=inkFiles();
+  $('files').textContent=all.length>1?file+' ▾':L('Archivos');
+  save();
+}
+function openFile(path){
+  if(path===file)return;
+  save();histories.set(file,{past,future});
+  const text=fileText(path);file=path;
+  src.value=text;({past,future}=histories.get(path)||{past:[],future:[]});last=src.value;stamp=0;buttons();
+  src.setSelectionRange(0,0);refresh();src.scrollTop=0;paint();
+}
+const histories=new Map(); /* deshacer y rehacer de cada archivo */
+function jump(n,path){
+  tab('write');if(path)openFile(path);if(!n)return;
+  const lines=src.value.split('\n'),at=lines.slice(0,n-1).join('\n').length+(n>1?1:0);
+  src.focus();src.setSelectionRange(at,at+lines[n-1].length);
+  const probe=hl.cloneNode();probe.removeAttribute('id');probe.style.cssText=getComputedStyle(hl).cssText;
+  probe.style.height='auto';probe.style.bottom='auto';probe.style.visibility='hidden';probe.textContent=lines.slice(0,n-1).join('\n')+(n>1?'\n':'');
+  $('ed').append(probe);src.scrollTop=Math.max(0,probe.scrollHeight-48);probe.remove();paint();
+}
+function tab(name){
+  document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===name));
+  for(const id of['write','play','check'])$(id).hidden=id!==name;
+  if(name==='play'&&played!==project()){played=project();start();}
+  if(name==='check'){
+    refresh();
+    $('check').replaceChildren(...(issues.length?issues.map(x=>{const b=document.createElement('button');b.className=x.warn?'warn':'';b.textContent=(inkFiles().length>1?x.file+', ':'')+(x.n?L('línea {0}',x.n)+': ':'')+x.msg;b.onclick=()=>jump(x.n,x.file);return b;})
+      :[Object.assign(document.createElement('p'),{textContent:L('Sin errores detectados.')})]),
+      Object.assign(document.createElement('p'),{textContent:L('Revisado con el compilador de inkjs 2.4.0.')}));
+  }
+}
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+const KEYS=[['*','* []',-1],['+','+ []',-1],['-','- '],['->','-> '],['===','=== nombre ===\n'],['[ ]','[]',-1],['{ }','{}',-1],['~','~ '],['VAR','VAR nombre = 0'],['#','# '],['END','-> END']];
+$('keys').replaceChildren(...KEYS.map(([label,text,back=0])=>{const b=document.createElement('button');b.textContent=label;text=L(text);
+  b.onpointerdown=e=>e.preventDefault();
+  b.onclick=()=>{src.setRangeText(text,src.selectionStart,src.selectionEnd,'end');const p=src.selectionStart+back;src.setSelectionRange(p,p);src.focus();record(true);refresh();};return b;}));
+src.oninput=()=>{record();paint();assist();clearTimeout(timer);timer=setTimeout(refresh,250);};
+src.onscroll=()=>hl.scrollTop=$('marks').scrollTop=src.scrollTop;
+const menu=$('copymenu'),copyBtn=$('copy'),expBtn=$('export');
+let menuFrom=null;
+function openMenu(open,from){
+  menu.hidden=!open;if(from)menuFrom=from;
+  for(const b of[copyBtn,expBtn])b.setAttribute('aria-expanded',open&&b===menuFrom);
+  if(!open)return;
+  for(const b of menu.children)b.hidden=('copy'in b.dataset)!==(menuFrom===copyBtn);
+  const r=menuFrom.getBoundingClientRect();menu.style.top=r.bottom+4+'px';menu.style.left=Math.max(8,Math.min(r.left,innerWidth-menu.offsetWidth-8))+'px';
+}
+for(const b of[copyBtn,expBtn])b.onclick=()=>openMenu(menu.hidden||menuFrom!==b,b);
+document.addEventListener('pointerdown',e=>{if(!menu.hidden&&!menu.contains(e.target)&&e.target!==menuFrom)openMenu(false);});
+async function copy(text){
+  try{await navigator.clipboard.writeText(text);return true;}
+  catch(e){const t=document.createElement('textarea');t.value=text;t.readOnly=true;t.style.cssText='position:fixed;opacity:0';
+    document.body.append(t);t.select();const ok=document.execCommand('copy');t.remove();return ok;}
+}
+menu.onclick=async e=>{
+  const{copy:kind,export:out}=e.target.dataset;if(!kind&&!out)return;openMenu(false);
+  if(out)return exportAs(out);
+  let text=src.value,msg=L('Copiado');
+  if(kind==='json'){const{story}=compile();text=story&&story.ToJson();}
+  if(!text)msg=kind==='json'&&src.value?L('Corrige los errores'):L('No hay texto');
+  else if(!await copy(text))msg=L('No se pudo copiar');
+  copyBtn.textContent=msg;setTimeout(()=>copyBtn.textContent=L('Copiar a ▾'),1800);
+};
+/* ---------- Exportar ---------- */
+const hosted=!!window.claude;
+async function download(filename,data){
+  if(hosted){const d=await window.claude.use('downloads');if(!d)throw 0;await d.save({filename,data});return L('Exportado');}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}));
+  a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000);return L('Revisa Descargas');
+}
+/* en el APK con carpetas, los archivos exportados quedan en la carpeta del proyecto */
+async function saveOut(filename,data){
+  if(!disk)return download(filename,typeof data==='string'?data:new Blob([data]),current.name);
+  await queue;await disk.write(current.name+'/'+filename,typeof data==='string'?enc.encode(data):data);return L('En su carpeta');
+}
+async function exportAs(kind){
+  let msg;
+  try{
+    if(kind==='ink'){
+      const name=file===current.main?current.name+'.ink':file.split('/').pop();
+      msg=disk?await disk.share(name,src.value):await download(name+(hosted?'.txt':''),src.value,current.name);
+    }else{
+      save();const{story}=compile();
+      if(!story){flash(L('Corrige los errores para exportar'));return;}
+      const json=story.ToJson(),js='var storyContent = '+json+';\n';
+      msg=kind==='json'?await saveOut(current.name+'.json',json):kind==='js'?await saveOut('story.js',js):await saveOut(current.name+'_web.html',webHtml(current.name,js));
+    }
+  }catch(err){msg=err&&err.code==='declined'?'':L('No se pudo exportar');}
+  if(msg)flash(msg);
+}
+/* Página web para jugar la historia, en un solo archivo: así abre también desde el celular,
+   donde un index.html no puede leer los archivos que tenga al lado */
+function webHtml(title,js){
+  const lib=$('inklib')?.textContent;
+  if(!lib)throw 0;
+  const part={TITULO:esc(title),ESTILO:$('webstyle').textContent,INK:lib,
+    HISTORIA:js.split('</').join('<\\/'),JUEGO:$('webmain').textContent.replace('{{FIN}}',L('Fin')),
+    IDIOMA:LANG,REINICIAR:L('Reiniciar'),AVISO:L('Para jugar, abre este archivo con un navegador, por ejemplo Chrome.')};
+  return $('webpage').textContent.split('<\\/').join('</').replace(/\{\{(\w+)\}\}/g,(m,k)=>part[k]);
+}
+
+/* ---------- Barra pegada al teclado ---------- */
+const done=Object.assign(document.createElement('button'),{id:'done',textContent:'✓',onclick:()=>src.blur()});
+done.setAttribute('aria-label',L('Terminar de escribir'));
+const arrow=(id,text,name)=>{const b=Object.assign(document.createElement('button'),{id,textContent:text});b.setAttribute('aria-label',name);return b;};
+$('keys').append(arrow('undo','↶',L('Deshacer')),arrow('redo','↷',L('Rehacer')),done);
+const inkKey=arrow('inkkey','+ Ink',L('Insertar un fragmento de ink'));inkKey.onclick=()=>openSnippets();$('keys').prepend(inkKey);
+$('keys').onpointerdown=e=>e.preventDefault();
+src.addEventListener('focus',()=>{document.body.classList.add('typing');paint();});
+src.addEventListener('blur',()=>{document.body.classList.remove('typing');$('assist').hidden=true;document.body.style.height='';window.scrollTo(0,0);paint();});
+/* si el teclado se cierra con "atrás", la pantalla crece: salir del modo escritura */
+let low=Infinity;
+const fit=()=>{const h=window.visualViewport?visualViewport.height:innerHeight;
+  document.body.style.height=document.activeElement===src?h+'px':'';window.scrollTo(0,0);
+  const a=document.activeElement,writing=!!a&&a.matches('textarea,input:not([type=checkbox]):not([type=file])');
+  if(writing&&h>low+150){low=h;a.blur();}else low=writing?Math.min(low,h):h;};
+(window.visualViewport||window).addEventListener('resize',fit);
+low=window.visualViewport?visualViewport.height:innerHeight;
+$('file').onchange=async e=>{const f=e.target.files[0];if(f){src.value=await f.text();record(true);refresh();}e.target.value='';};
+$('undo').onclick=()=>travel(past,future);
+$('redo').onclick=()=>travel(future,past);
+let armed;
+$('wipe').onclick=e=>{const b=e.target;
+  if(!armed){b.textContent=L('¿Seguro?');armed=setTimeout(()=>{armed=0;b.textContent=L('Borrar todo');},2500);return;}
+  clearTimeout(armed);armed=0;b.textContent=L('Borrar todo');src.value='';record(true);refresh();};
+/* ---------- Menú Ink: fragmentos para insertar. §…§ queda seleccionado ---------- */
+const SNIPPETS=[
+  ['Estructura',[['Knot','=== §nombre§ ===\n',true],['Stitch','= §nombre§\n',true],['Divert','-> §destino§'],['Terminar la historia','-> END\n',true],['Incluir otro archivo','INCLUDE §archivo§.ink\n',true]]],
+  ['Opciones',[['Opción de una sola vez','* §Texto de la opción§\n',true],['Opción que se repite','+ §Texto de la opción§\n',true],['Texto solo en el botón','* [§Texto del botón§]\n',true],['Opción con condición','* {§puntos > 0§} [Opción]\n',true],['Opciones y reunión','* [§Primera§]\n    Respuesta uno.\n* [Segunda]\n    Respuesta dos.\n- Siguen juntas.\n',true],['Opción de respaldo','* -> §destino§\n',true]]],
+  ['Texto',[['Diálogo','§Personaje§: Hola.\n',true],['Comentario','// §nota§\n',true],['Pendiente (TODO)','TODO: §por hacer§\n',true],['Tag','# §tag§'],['Unir líneas (glue)','<>']]],
+  ['Variables',[['Declarar variable','VAR §puntos§ = 0\n',true],['Constante','CONST §MAXIMO§ = 10\n',true],['Lista','LIST §estado§ = (tranquila), alerta, huyendo\n',true],['Cambiar valor','~ §puntos§ += 1\n',true],['Mostrar en el texto','{§puntos§}']]],
+  ['Condiciones',[['Si / si no, en una línea','{§puntos > 0§: Texto si se cumple|Texto si no}'],['Bloque si / si no','{ §puntos > 0§:\n    Se cumple.\n- else:\n    No se cumple.\n}\n',true],['Varios casos','{\n- §puntos > 5§:\n    Muchos.\n- puntos > 0:\n    Algunos.\n- else:\n    Ninguno.\n}\n',true]]],
+  ['Variaciones de texto',[['En orden y se queda en la última','{§Primera§|Segunda|Última}'],['En ciclo','{&§Una§|Dos|Tres}'],['Una vez cada una, luego nada','{!§Una§|Dos}'],['Al azar','{~§Una§|Dos|Tres}']]],
+  ['Avanzado',[['Función','=== function §doble§(x) ===\n~ return x * 2\n',true],['Usar una función','~ temp §resultado§ = RANDOM(1, 6)\n',true],['Túnel (ir y volver)','-> §destino§ ->\n',true],['Volver de un túnel','->->\n',true],['Hilo','<- §destino§\n',true],['Veces visitado','{§nombre_del_knot§}']]],
+];
+function insertSnippet(code,block){
+  src.focus();src.setSelectionRange(...caret);
+  const at=src.selectionStart,head=src.value.slice(0,at);
+  if(block&&head&&!head.endsWith('\n')&&head.slice(head.lastIndexOf('\n')+1).trim())code='\n'+code;
+  const a=code.indexOf('§'),b=code.lastIndexOf('§'),clean=code.split('§').join('');
+  src.setRangeText(clean,at,src.selectionEnd,'end');
+  if(a>=0)src.setSelectionRange(at+a,at+b-1);
+  record(true);refresh();paint();
+}
+let caret=[0,0],picked=false; /* al cerrarse la ventana, el navegador puede mandar el cursor al principio */
+function openSnippets(){
+  caret=[src.selectionStart,src.selectionEnd];picked=false;
+  if(!$('inklist').children.length)for(const[group,items]of SNIPPETS){
+    $('inklist').append(el('h3','',L(group)));
+    for(const[name,es,block]of items){
+      const code=L(es),b=el('button','',L(name));b.type='button';b.append(el('code','',code.split('§').join('').trimEnd()));
+      b.onclick=()=>{picked=true;$('inkdlg').close();insertSnippet(code,block);};$('inklist').append(b);
+    }
+  }
+  $('inkdlg').showModal();
+}
+$('inkclose').onclick=()=>$('inkdlg').close();
+$('inkdlg').addEventListener('close',()=>{if(!picked)src.setSelectionRange(...caret);});
+
+/* ---------- Estadísticas ---------- */
+function stats(){
+  const n={words:0,knots:0,stitches:0,functions:0,choices:0,gathers:0,diverts:0,variables:0};
+  const files=inkFiles();
+  for(const path of files)for(let l of fileText(path).replace(/\/\*[\s\S]*?\*\//g,' ').split('\n')){
+    l=l.replace(/\/\/.*$/,'').trim();
+    if(/^==+\s*function\b/.test(l)){n.functions++;continue;}
+    if(/^==/.test(l)){n.knots++;continue;}
+    if(/^=/.test(l)){n.stitches++;continue;}
+    if(/^(VAR|CONST|LIST)\s/.test(l)){n.variables++;continue;}
+    if(/^(~|INCLUDE\s|EXTERNAL\s|TODO\b)/.test(l))continue;
+    if(/^[*+]/.test(l))n.choices++;else if(/^-(?!>)/.test(l))n.gathers++;
+    n.diverts+=(l.match(/->\s*[\p{L}_]/gu)||[]).length;
+    const text=l.replace(/^(?:(?:[*+]\s*)+|(?:-(?!>)\s*)+)(?:\([\p{L}\p{N}_]+\)\s*)?/u,'')
+      .replace(/#.*$/,'').replace(/(->|<-)\s*[\p{L}\p{N}_.]*(\([^)]*\))?/gu,' ')
+      .replace(/\{[^{}|:]*:/g,' ').replace(/\{[\p{L}\p{N}_.]+\}/gu,' ').replace(/^\s*else:/,' ').replace(/<>/g,'');
+    n.words+=(text.match(/[\p{L}\p{N}]+(?:['’][\p{L}]+)*/gu)||[]).length;
+  }
+  return[['Palabras (aprox.)',n.words],['Knots',n.knots],['Stitches',n.stitches],['Funciones',n.functions],['Opciones',n.choices],['Reuniones (-)',n.gathers],['Diverts (->)',n.diverts],['Variables y listas',n.variables],['Archivos .ink',files.length]];
+}
+$('statsbtn').onclick=()=>{
+  $('statslist').replaceChildren(...stats().flatMap(([k,v])=>[el('dt','',L(k)),el('dd','',v.toLocaleString(LOCALE))]));
+  $('statsdlg').showModal();
+};
+$('statsclose').onclick=()=>$('statsdlg').close();
+
+/* ---------- Tamaño de letra (editor y juego) ---------- */
+const SIZES=[0.8,0.9,1,1.15,1.3,1.5,1.75];
+let size=2;try{const v=+localStorage.getItem('tintero-letra');if(localStorage.getItem('tintero-letra')!==null&&SIZES[v])size=v;}catch(e){}
+function applySize(){
+  document.documentElement.style.setProperty('--z',SIZES[size]);
+  $('sizenow').textContent=Math.round(SIZES[size]*100)+' %';
+  $('smaller').disabled=!size;$('bigger').disabled=size===SIZES.length-1;
+}
+function resize(step){size=Math.max(0,Math.min(SIZES.length-1,size+step));try{localStorage.setItem('tintero-letra',size);}catch(e){}applySize();if(current)paint();}
+$('smaller').onclick=()=>resize(-1);$('bigger').onclick=()=>resize(1);
+/* Vista: en el editor, además del tamaño, Modo Focus y autocompletado */
+for(const b of document.querySelectorAll('.sizebtn'))b.onclick=()=>{
+  const editor=b.id==='viewbtn';
+  $('sizetitle').textContent=L(editor?'Vista del editor':'Tamaño de letra');$('edopts').hidden=!editor;
+  $('sizedlg').showModal();
+};
+function applyView(){
+  $('write').classList.toggle('focus',focusOn);
+  for(const[id,on]of[['focussw',focusOn],['autosw',autoOn]]){$(id).setAttribute('aria-checked',on);$(id).querySelector('b').textContent=L(on?'Activado':'Desactivado');}
+}
+const keep=(k,on)=>{try{localStorage.setItem(k,on?'1':'0');}catch(e){}};
+$('focussw').onclick=()=>{focusOn=!focusOn;keep('tintero-focus',focusOn);applyView();};
+$('autosw').onclick=()=>{autoOn=!autoOn;keep('tintero-auto',autoOn);applyView();};
+$('sizeclose').onclick=()=>$('sizedlg').close();
+applySize();applyView();
+
+/* ---------- Proyectos ---------- */
+let db=null,current=null;const projects=new Map();
+const say=t=>$('msg').textContent=t;
+const openDB=()=>new Promise((ok,no)=>{const r=indexedDB.open('tintero',2);
+  r.onupgradeneeded=()=>{for(const n of['projects','files'])if(!r.result.objectStoreNames.contains(n))r.result.createObjectStore(n,{keyPath:'id'});};
+  r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});
+const store=(mode,fn)=>new Promise((ok,no)=>{const t=db.transaction(['projects','files'],mode),r=fn(t.objectStore('projects'),t.objectStore('files'));t.oncomplete=()=>ok(r&&r.result);t.onerror=t.onabort=()=>no(t.error);});
+const NOSAVE=L('Aquí no se puede guardar. Exporta tus proyectos antes de cerrar.');
+/* Copia interna (IndexedDB). En el navegador es el único guardado. */
+async function mirror(p,withFiles){
+  stored.set(p.name.toLowerCase(),p);
+  if(!db){if(!disk)say(NOSAVE);return false;}
+  const{files,saving,...meta}=p;
+  try{await store('readwrite',(s,f)=>{s.put(meta);if(withFiles)f.put({id:p.id,files});});return true;}catch(e){if(!disk){say(NOSAVE);alertSave();}return false;}
+}
+/* paths: los archivos que cambiaron y hay que escribir en la carpeta del proyecto */
+async function persist(p,withFiles,paths){
+  if(!disk)return mirror(p,withFiles);
+  p.pendiente=true;const rev=p.rev=(p.rev||0)+1;
+  const data=(paths||[p.main]).map(path=>[path,path===p.main?enc.encode(p.ink):p.files[path]]);
+  const saved=mirror(p,withFiles);
+  try{
+    await inQueue(async()=>{for(const[path,bytes]of data)await disk.write(p.name+'/'+path,bytes);});
+    await saved;
+    if(p.rev===rev){p.pendiente=false;p.enCarpeta=true;await mirror(p,false);}
+    return true;
+  }catch(e){p.pendiente=true;await mirror(p,false);say(L('No se pudo guardar en la carpeta. Revisa el permiso.'));alertSave();return false;}
+}
+function alertSave(){$('back').textContent=L('‹ ⚠ sin guardar');}
+function save(){
+  if(!current)return;
+  const main=file===current.main;
+  if((main?current.ink:dec.decode(current.files[file]))===src.value)return;
+  if(main)current.ink=src.value;else current.files[file]=enc.encode(src.value);
+  current.updated=Date.now();persist(current,!main,[file]);
+}
+
+/* ---------- Carpetas reales: cada proyecto es Documentos/Inker/<nombre> ---------- */
+let disk=null,queue=Promise.resolve(),folders=new Set();
+const stored=new Map(); /* todas las copias internas, por nombre en minúsculas */
+const inQueue=fn=>{const r=queue.then(fn);queue=r.catch(()=>{});return r;};
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
+const isInk=path=>/\.ink$/i.test(path);
+
+/* Escribe en su carpeta un proyecto que solo está (o está más nuevo) en la copia interna.
+   Un .ink distinto no se pisa: se renombra a .antiguo. Si el proyecto quedó pendiente y el
+   archivo de la carpeta se modificó después que la copia interna, manda el de la carpeta. */
+async function dump(p){
+  const mine=new Map([[p.main,enc.encode(p.ink)],...Object.entries(p.files)]);
+  const lower=new Map([...mine].map(([k,v])=>[k.toLowerCase(),v]));
+  const dir=(await disk.list()).find(d=>d.name.toLowerCase()===p.name.toLowerCase());
+  const taken=new Set((dir?dir.files:[]).map(f=>f.path.toLowerCase())),keep=new Set();
+  for(const f of dir?dir.files:[]){
+    if(!isInk(f.path))continue;
+    const want=lower.get(f.path.toLowerCase());
+    if(want&&same(want,await disk.read(dir.name+'/'+f.path)))continue;
+    if(p.pendiente&&f.mtime>p.updated){keep.add(f.path.toLowerCase());continue;}
+    let i=1,old=f.path+'.antiguo';while(taken.has(old.toLowerCase()))old=`${f.path}.${++i}.antiguo`;
+    taken.add(old.toLowerCase());await disk.rename(dir.name+'/'+f.path,old.split('/').pop());
+  }
+  const write=[...mine].filter(([path])=>!keep.has(path.toLowerCase()));
+  for(const[path,bytes]of write)await disk.write(p.name+'/'+path,bytes);
+  for(const[path,bytes]of write)if(isInk(path)&&!same(bytes,await disk.read(p.name+'/'+path)))throw Error('no coincide');
+  p.enCarpeta=true;p.pendiente=false;await mirror(p,false);
+}
+/* La lista de proyectos es lo que haya en las carpetas */
+async function rescan(){
+  const dirs=await disk.list(),found=new Map();
+  folders=new Set(dirs.map(d=>d.name.toLowerCase()));
+  for(const d of dirs){
+    const old=stored.get(d.name.toLowerCase());
+    if(old&&old.pendiente)continue;
+    const rev=old&&old.rev;
+    const inks=d.files.filter(f=>isInk(f.path));
+    if(!inks.length)continue;
+    const texts=new Map();
+    for(const f of inks)texts.set(f.path,dec.decode(await disk.read(d.name+'/'+f.path)));
+    const main=old&&texts.has(old.main)?old.main:pickMain([...texts].map(([path,text])=>({path,text})));
+    const files={},there=new Set(d.files.map(f=>f.path));
+    for(const[k,v]of Object.entries(old?old.files:{}))if(!isInk(k)&&there.has(k))files[k]=v;
+    for(const[path,text]of texts)if(path!==main)files[path]=enc.encode(text);
+    if(old&&old.rev!==rev){found.set(old.id,old);continue;} /* se editó mientras se leía */
+    const p=old||{id:newId()};
+    const changed=!old||old.name!==d.name||old.main!==main||old.ink!==texts.get(main)
+      ||Object.keys(files).join('\0')!==Object.keys(old.files).join('\0')
+      ||Object.keys(files).some(k=>!same(files[k],old.files[k]));
+    Object.assign(p,{name:d.name,main,ink:texts.get(main),files,updated:Math.max(...inks.map(f=>f.mtime))||Date.now(),enCarpeta:true,pendiente:false});
+    if(changed)await mirror(p,true);
+    found.set(p.id,p);
+  }
+  for(const p of stored.values())if(p.pendiente)found.set(p.id,p);
+  projects.clear();for(const[id,p]of found)projects.set(id,p);
+}
+async function useFolders(){
+  disk=window.disk;$('permit').hidden=true;$('where').hidden=false;$('expink').textContent=L('Compartir .ink');
+  say(L('Preparando las carpetas…'));let failed=0;
+  for(const p of [...projects.values()])if(!p.enCarpeta||p.pendiente)
+    try{await inQueue(()=>dump(p));}catch(e){failed++;p.pendiente=true;await mirror(p,false);}
+  try{await inQueue(rescan);say(failed?L('{0} proyecto(s) no se pudieron pasar a su carpeta. Siguen guardados dentro de la app.',failed):'');}
+  catch(e){say(L('No se pudo leer la carpeta Documentos/Inker.'));}
+  renderList();
+}
+function askPermit(mode){
+  const pick=mode==='carpeta';
+  $('permittext').textContent=pick?L('Para guardar cada proyecto como carpeta, elige la carpeta Documentos (o Documentos/Inker).')
+    :L('Para guardar cada proyecto como carpeta en Documentos/Inker, Inker necesita permiso de almacenamiento.');
+  $('permitbtn').textContent=L(pick?'Elegir carpeta':'Dar permiso');$('permit').hidden=false;
+}
+$('permitbtn').onclick=async()=>{
+  try{const st=await window.disk.request();
+    if(st.ready)await useFolders();else say(L('Sin permiso, los proyectos siguen guardados solo dentro de la app.'));
+  }catch(e){say(L('No se pudo pedir el permiso.'));}
+};
+/* Al volver a la app, tomar los cambios hechos desde fuera */
+async function resync(){
+  if(!disk)return;
+  const open=current,text=()=>file===open.main?open.ink:open.files[file]&&dec.decode(open.files[file]);
+  const before=open&&text(),rev=open&&open.rev;
+  try{await inQueue(rescan);}catch(e){return;}
+  if(!current){renderList();return;}
+  if(current!==open||open.rev!==rev)return; /* si se escribió mientras tanto, manda la pantalla */
+  if(!projects.has(open.id)){goHome();say(L('La carpeta de ese proyecto ya no está.'));return;}
+  let after=text();
+  if(after===undefined){file=open.main;histories.clear();past=[];future=[];src.value=last=open.ink;buttons();refresh();}
+  else if(after!==before){src.value=after;record(true);refresh();}
+}
+function openProject(p){
+  current=p;file=p.main;histories.clear();src.value=p.ink;past=[];future=[];last=src.value;stamp=0;buttons();
+  played=null;S=null;issues=[];say('');forget();
+  $('back').textContent='‹ '+p.name;loadWatches();
+  document.body.classList.remove('home');tab('write');
+  src.setSelectionRange(0,0);refresh();src.scrollTop=0;paint();
+  if(!db)alertSave();
+}
+function goHome(){src.blur();clearTimeout(timer);save();current=null;openMenu(false);document.body.classList.add('home');renderList();resync();}
+const clean=n=>n.replace(/[\/\\:*?"<>|#\u0000-\u001f]/g,'').trim().slice(0,60).replace(/^[. ]+|[. ]+$/g,'');
+const cleanPath=path=>path.split('/').filter(x=>x&&x!=='.'&&x!=='..').map(x=>x.replace(/[\\:*?"<>|\u0000-\u001f]/g,'_')).join('/');
+function unique(base){
+  const used=new Set([...folders,...[...projects.values()].map(p=>p.name.toLowerCase())]);
+  let n=base,i=2;while(used.has(n.toLowerCase()))n=`${base} ${i++}`;return n;
+}
+let lastSave; /* aparte: el proyecto solo puede llevar datos que IndexedDB sepa copiar */
+function add(name,ink,files={},main=L('historia.ink')){
+  main=cleanPath(main);files=Object.fromEntries(Object.entries(files).map(([k,v])=>[cleanPath(k),v]));
+  const p={id:newId(),name:unique(clean(name)||L('proyecto')),main,ink,files,updated:Date.now()};
+  projects.set(p.id,p);folders.add(p.name.toLowerCase());lastSave=persist(p,true,[p.main,...Object.keys(p.files)]);return p;
+}
+/* el principal: uno que ningún otro incluya, mejor si él incluye a otros */
+function pickMain(inks){
+  const lower=t=>t.split(/[\/\\]/).pop().trim().toLowerCase();
+  const included=new Set(inks.flatMap(i=>[...i.text.matchAll(/^[ \t]*INCLUDE[ \t]+(.+)$/gm)].map(m=>lower(m[1]))));
+  const rank=i=>i.path.split('/').length*8+(included.has(lower(i.path))?64:-4)
+    -(/^[ \t]*INCLUDE[ \t]/m.test(i.text)?2:0)-(/(^|\/)(historia|story)\.ink$/i.test(i.path)?1:0);
+  return[...inks].sort((a,b)=>rank(a)-rank(b)||a.path.localeCompare(b.path))[0]?.path;
+}
+async function importFile(file){
+  if(/\.(ink|txt)$/i.test(file.name))return add(file.name.replace(/(\.ink)?(\.txt)?$/i,''),await file.text());
+  if(!/\.zip$/i.test(file.name))throw Error(L('Elige un archivo .zip, .ink o .txt'));
+  if(!window.JSZip)throw Error(L('No se pudo cargar el lector de .zip'));
+  let zip;try{zip=await JSZip.loadAsync(await file.arrayBuffer());}catch(e){throw Error(L('El .zip está dañado o no se puede leer'));}
+  const all=Object.values(zip.files).filter(f=>!f.dir&&!f.name.startsWith('__MACOSX'));
+  const inks=await Promise.all(all.filter(f=>isInk(f.name)).map(async f=>({path:f.name,f,text:await f.async('string')})));
+  const mainPath=pickMain(inks),main=inks.find(i=>i.path===mainPath)?.f;
+  if(!main)throw Error(L('El .zip no tiene ningún archivo .ink'));
+  const base=main.name.slice(0,main.name.lastIndexOf('/')+1),files={};
+  for(const f of all)if(f!==main&&f.name.startsWith(base))files[f.name.slice(base.length)]=await f.async('uint8array');
+  return add(base?base.split('/').slice(-2)[0]:file.name.replace(/\.zip$/i,''),await main.async('string'),files,main.name.slice(base.length));
+}
+async function exportZip(p){
+  if(!window.JSZip)throw 0;
+  const zip=new JSZip(),dir=zip.folder(p.name);
+  await queue;
+  const onDisk=disk&&!p.pendiente&&(await disk.list()).find(d=>d.name===p.name);
+  if(onDisk){ /* todo lo que haya en la carpeta, menos zips anteriores y copias .antiguo */
+    for(const f of onDisk.files)if(f.path!==p.name+'.zip'&&f.path!==p.name+'_web.zip'&&f.path!==p.name+'_web.html'&&!/\.antiguo$/i.test(f.path))dir.file(f.path,await disk.read(p.name+'/'+f.path));
+  }else{dir.file(p.main,p.ink);for(const[k,v]of Object.entries(p.files))dir.file(k,v);}
+  if(!disk)return download(p.name+'.zip',await zip.generateAsync({type:'blob'}));
+  await disk.write(p.name+'/'+p.name+'.zip',await zip.generateAsync({type:'uint8array'}));
+  return L('En su carpeta');
+}
+function renderList(){
+  const all=[...projects.values()].sort((a,b)=>b.updated-a.updated);
+  if(!all.length){$('list').replaceChildren(Object.assign(document.createElement('p'),{textContent:L('Todavía no hay proyectos. Crea o importa uno.')}));return;}
+  $('list').replaceChildren(...all.map(p=>{
+    const el=(tag,cls,text)=>Object.assign(document.createElement(tag),{className:cls,textContent:text});
+    const card=el('div','card',''),open=el('button','open',p.name),row=el('div','row',''),zip=el('button','',L('Exportar .zip')),del=el('button','',L('Borrar'));
+    open.append(el('small','',L('Editado: {0}','')+new Date(p.updated).toLocaleString(LOCALE,{dateStyle:'medium',timeStyle:'short'})));
+    open.onclick=()=>openProject(p);
+    zip.onclick=async()=>{try{zip.textContent=await exportZip(p);}catch(e){zip.textContent=L(e&&e.code==='declined'?'Exportar .zip':'No se pudo');}setTimeout(()=>zip.textContent=L('Exportar .zip'),1800);};
+    let armed;
+    del.onclick=async()=>{
+      if(!armed){del.textContent=L(disk?'¿Borrar carpeta?':'¿Borrar?');armed=setTimeout(()=>{armed=0;del.textContent=L('Borrar');},2500);return;}
+      clearTimeout(armed);
+      try{
+        if(disk){await inQueue(()=>disk.remove(p.name));folders.delete(p.name.toLowerCase());}
+        if(db)await store('readwrite',(s,f)=>{s.delete(p.id);f.delete(p.id);});
+        stored.delete(p.name.toLowerCase());projects.delete(p.id);renderList();
+      }catch(e){say(L('No se pudo borrar'));}
+    };
+    row.append(zip,del);card.append(open,row);return card;
+  }));
+}
+const showForm=on=>{$('form').hidden=!on;$('newbtn').hidden=on;if(on){$('name').value='';$('withsample').checked=false;$('name').focus();}};
+$('newbtn').onclick=()=>showForm(true);
+$('cancel').onclick=()=>showForm(false);
+$('form').onsubmit=e=>{
+  e.preventDefault();const name=clean($('name').value);
+  if(!name){say(L('Ponle un nombre al proyecto'));return;}
+  showForm(false);openProject(add(name,$('withsample').checked?$('sample-'+LANG).textContent:''));
+};
+$('import').onchange=async e=>{
+  const file=e.target.files[0];e.target.value='';if(!file)return;
+  say('');try{openProject(await importFile(file));}catch(err){say(err.message);}
+};
+$('back').onclick=goHome;
+/* ---------- Diálogo de archivos ---------- */
+function flash(text){$('toast').textContent=text;$('toast').hidden=false;
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,1800);}
+function setMain(change){
+  if(file===current.main){src.value=change(src.value);record(true);}else current.ink=change(current.ink);
+}
+function changed(){current.updated=Date.now();persist(current,true,inkFiles());refresh();}
+function listFiles(){
+  $('filelist').replaceChildren(...inkFiles().map(path=>{
+    const row=document.createElement('div'),open=document.createElement('button');
+    row.className='file';open.type='button';open.className='name';open.setAttribute('aria-current',path===file);
+    open.textContent=path+(path===current.main?' ('+L('principal')+')':'');
+    open.onclick=()=>{openFile(path);$('filedlg').close();};
+    row.append(open);
+    if(path!==current.main){
+      const del=document.createElement('button');let armed;
+      del.type='button';del.textContent='✕';del.setAttribute('aria-label',L('Borrar {0}',path));
+      del.onclick=()=>{
+        if(!armed){del.textContent=L('¿Borrar?');armed=setTimeout(()=>{armed=0;del.textContent='✕';},2500);return;}
+        clearTimeout(armed);if(file===path)openFile(current.main);
+        delete current.files[path];histories.delete(path);
+        if(disk){const gone=current.name+'/'+path;inQueue(()=>disk.remove(gone)).catch(()=>flash(L('No se pudo borrar el archivo')));}
+        setMain(text=>text.split('\n').filter(l=>l.trim()!=='INCLUDE '+path).join('\n'));
+        changed();listFiles();
+      };
+      row.append(del);
+    }
+    return row;
+  }));
+}
+$('files').onclick=()=>{$('filemsg').textContent='';$('filename').value='';listFiles();$('filedlg').showModal();};
+$('fileclose').onclick=()=>$('filedlg').close();
+$('newfile').onsubmit=e=>{
+  e.preventDefault();
+  const base=clean($('filename').value.trim().replace(/\.ink$/i,'')),path=base+'.ink';
+  if(!base){$('filemsg').textContent=L('Ponle un nombre al archivo');return;}
+  if(findInk(path)){$('filemsg').textContent=L('Ya existe un archivo con ese nombre');return;}
+  save();current.files[path]=enc.encode('');
+  /* la línea INCLUDE va después de las que ya haya, o al principio */
+  setMain(text=>{if(text.split('\n').some(l=>l.trim()==='INCLUDE '+path))return text;
+    const lines=text.split('\n');let at=0;lines.forEach((l,i)=>{if(/^\s*INCLUDE\s/.test(l))at=i+1;});
+    lines.splice(at,0,'INCLUDE '+path);return lines.join('\n');});
+  changed();openFile(path);$('filedlg').close();flash(L('Archivo creado e incluido'));
+};
+
+/* ---------- Tema: automático, claro u oscuro ---------- */
+const TEMAS={auto:'Automático',light:'Claro',dark:'Oscuro'};
+const icono=body=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+body+'</svg>';
+const ICONOS={
+  auto:icono('<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>'),
+  light:icono('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+  dark:icono('<path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/>')};
+const root=document.documentElement,baseTheme=root.getAttribute('data-theme'),darkQuery=matchMedia('(prefers-color-scheme: dark)');
+let toastTimer,tema='auto';try{const t=localStorage.getItem('tintero-tema');if(TEMAS[t])tema=t;}catch(e){}
+async function applyTheme(){
+  /* en el APK, systemDark y paintBars los define la parte nativa */
+  const system=window.systemDark?await window.systemDark():null;
+  if(tema!=='auto')root.dataset.theme=tema;
+  else if(system!==null)root.dataset.theme=system?'dark':'light';
+  else if(baseTheme)root.dataset.theme=baseTheme;
+  else delete root.dataset.theme;
+  $('theme').innerHTML=ICONOS[tema];$('theme').setAttribute('aria-label',L('Tema: {0}',L(TEMAS[tema])));
+  if(window.paintBars)window.paintBars(root.dataset.theme?root.dataset.theme==='dark':darkQuery.matches);
+}
+$('theme').onclick=()=>{const k=Object.keys(TEMAS);tema=k[(k.indexOf(tema)+1)%k.length];
+  try{localStorage.setItem('tintero-tema',tema);}catch(e){}applyTheme();
+  $('toast').textContent=L('Tema: {0}',L(TEMAS[tema]));$('toast').hidden=false;
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,1500);};
+/* ---------- Información ---------- */
+/* Al publicar una versión nueva, actualizar aquí. Con el repositorio, la fecha saldrá de la versión publicada. */
+const APP={version:'0.21',fecha:L('11 de diciembre de 2026'),autor:'Drey Projects'};
+$('aboutver').textContent=APP.version;$('aboutdate').textContent=APP.fecha;$('aboutdev').textContent=APP.autor;
+$('info').onclick=()=>$('about').showModal();
+
+/* ---------- Actualizaciones desde GitHub (versiones publicadas) ---------- */
+const REPO='DreyProjects/Inker';
+const vnum=t=>String((String(t).match(/\d+(?:\.\d+)*/)||['0'])[0]).split('.').map(Number);
+function isNewer(a,b){const x=vnum(a),y=vnum(b);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0;}return false;}
+let latest=null;
+try{latest=JSON.parse(localStorage.getItem('inker-upd')||'null');}catch(e){}
+async function fetchLatest(){
+  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),10000);
+  try{
+    const r=await fetch('https://api.github.com/repos/'+REPO+'/releases/latest',{cache:'no-store',signal:ctl.signal});
+    if(r.status===404)return{none:true};
+    if(!r.ok)throw new Error('http '+r.status);
+    const j=await r.json(),apk=(j.assets||[]).find(a=>/\.apk$/i.test(a.name||''));
+    return{version:String(j.tag_name||''),url:String(apk?apk.browser_download_url:j.html_url||'')};
+  }finally{clearTimeout(timer);}
+}
+const pending=()=>latest&&latest.version&&isNewer(latest.version,APP.version)?latest:null;
+function paintUpdate(){
+  const u=pending();let skipped=null;try{skipped=localStorage.getItem('inker-upd-skip');}catch(e){}
+  $('updbanner').hidden=!u||skipped===u.version;$('aboutlink').hidden=!u;
+  if(!u)return;
+  const text=L('Nueva versión {0} disponible',u.version.replace(/^\D+/,''));
+  $('updtext').textContent=text;$('aboutupd').textContent=text;$('updlink').href=u.url;$('aboutlink').href=u.url;
+}
+async function runCheck(manual){
+  const out=$('aboutupd');
+  if(manual){out.textContent=L('Buscando…');$('updcheck').disabled=true;}
+  try{
+    const r=await fetchLatest();
+    try{localStorage.setItem('inker-upd-time',String(Date.now()));}catch(e){}
+    if(r.none){if(manual)out.textContent=L('Todavía no hay versiones publicadas.');return;}
+    if(!/^https:\/\/github\.com\//.test(r.url))throw new Error('url');
+    latest={version:r.version,url:r.url};
+    try{localStorage.setItem('inker-upd',JSON.stringify(latest));}catch(e){}
+    paintUpdate();
+    if(manual&&!pending())out.textContent=L('Estás al día');
+  }catch(e){if(manual)out.textContent=L('No se pudo comprobar. Revisa tu conexión.');}
+  finally{$('updcheck').disabled=false;}
+}
+$('updcheck').onclick=()=>runCheck(true);
+$('updx').onclick=()=>{if(latest)try{localStorage.setItem('inker-upd-skip',latest.version);}catch(e){}$('updbanner').hidden=true;};
+paintUpdate();
+/* al abrir la app, como mucho cada 6 horas y sin avisar si falla */
+setTimeout(()=>{let t=0;try{t=+localStorage.getItem('inker-upd-time')||0;}catch(e){}
+  if(Date.now()-t>6*3600e3&&navigator.onLine!==false)runCheck(false);},2000);
+$('lang').textContent=LANG.toUpperCase();
+$('lang').setAttribute('aria-label',LANG==='es'?'Idioma: español. Cambiar a inglés':'Language: English. Switch to Spanish');
+$('lang').onclick=async()=>{ /* se recarga la app para aplicar el idioma a todo */
+  try{localStorage.setItem('inker-lang',LANG==='es'?'en':'es');}catch(e){flash(L('Aquí no se puede guardar. Exporta tus proyectos antes de cerrar.'));return;}
+  await lastSave;await queue;location.reload();
+};
+$('guidebtn').onclick=()=>$('guide').showModal();
+$('guideclose').onclick=()=>$('guide').close();
+$('aboutclose').onclick=()=>$('about').close();
+/* todas las ventanas se cierran también al tocar fuera (el toque debe empezar y terminar fuera) */
+for(const d of document.querySelectorAll('dialog')){
+  const outside=e=>{const r=d.getBoundingClientRect();return e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom);};
+  let from=false;
+  d.addEventListener('pointerdown',e=>from=outside(e));
+  d.addEventListener('click',e=>{if(from&&outside(e))d.close();from=false;});
+}
+applyTheme();
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save();else resync();});
+addEventListener('pagehide',save);
+(async()=>{
+  try{db=await openDB();
+    const files=new Map((await store('readonly',(s,f)=>f.getAll())).map(r=>[r.id,r.files]));
+    for(const p of await store('readonly',s=>s.getAll())){
+      const old=!files.has(p.id); /* proyectos de la 0.6 y anteriores: traían las imágenes dentro */
+      p.files=files.get(p.id)||p.files||{};
+      projects.set(p.id,p);stored.set(p.name.toLowerCase(),p);if(old)await mirror(p,true);
+    }
+  }catch(e){db=null;say(NOSAVE);}
+  /* rescatar el borrador de la versión anterior */
+  try{const old=localStorage.getItem(KEY);
+    if(db&&old&&old.trim()&&old!==$('sample-'+LANG).textContent){const p=add(L('Borrador anterior'),old);if(await lastSave)localStorage.removeItem(KEY);}
+  }catch(e){}
+  renderList();
+  /* window.disk lo define la parte nativa del APK, que carga después de este script */
+  if(document.readyState==='loading')await new Promise(ok=>addEventListener('DOMContentLoaded',ok,{once:true}));
+  if(window.disk)try{const st=await window.disk.status();if(st.ready)await useFolders();else askPermit(st.mode);}catch(e){say(L('No se pudo acceder a las carpetas.'));}
+})();
+</script>
+</body>
+</html>

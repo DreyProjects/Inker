@@ -1,0 +1,7 @@
+{
+  "dependencies": {
+    "inkjs": "^2.4.0",
+    "jszip": "^3.10.1",
+    "playwright": "^1.66.0"
+  }
+}

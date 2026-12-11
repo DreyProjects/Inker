@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Inker</string>
+    <string name="title_activity_main">Inker</string>
+    <string name="package_name">com.andreyvigo.tintero</string>
+    <string name="custom_url_scheme">com.andreyvigo.tintero</string>
+</resources>
