@@ -55,6 +55,6 @@ Built with [inkjs](https://github.com/y-lohse/inkjs) (MIT), [JSZip](https://gith
 
 ---
 
-## Resumen en espanol
+## Resumen en español
 
 **Inker** es un editor de ink para Android pensado para escribir novelas visuales. Funciona sin internet y guarda tus proyectos en `Documentos/Inker`. Descarga el APK desde [Releases](../../releases). Para compilarlo sigue los pasos de arriba y crea tu propia llave de firma con `keystore.properties.example`. Desarrollado por Drey Projects.
